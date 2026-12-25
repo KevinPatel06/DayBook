@@ -1,0 +1,20 @@
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "strict": true,
+    "types": [
+      "jest",
+      "node"
+    ]
+  },
+  "exclude": [
+    "node_modules",
+    "budget/src",
+    "budget/test",
+    "budget/*.ts",
+    "budget/node_modules",
+    "dist",
+    "ios",
+    "android"
+  ]
+}

@@ -1,0 +1,365 @@
+import { useEffect, useState } from 'react';
+import { Download, Upload, Sun, Moon, CalendarClock, Check, User, Bell } from 'lucide-react';
+import { useTheme } from '@/lib/theme';
+import { ACCENT_LABELS, ACCENT_SWATCH } from '@/lib/accents';
+import { useConfirm, useToast } from '@/lib/ui';
+import type { AccentColor, AppSettings } from '@shared/types';
+import { useIsMobile } from '@/lib/useIsMobile';
+import PhoneSettingsExtras from '@/phone/settings/PhoneSettingsExtras';
+
+export default function Settings() {
+  const { theme, setTheme, accent, setAccent, userName, setUserName } = useTheme();
+  const [settings, setSettings] = useState<AppSettings | null>(null);
+  const [nextDate, setNextDate] = useState('');
+  const [nameInput, setNameInput] = useState('');
+  const [nameSavedAt, setNameSavedAt] = useState<number | null>(null);
+  const confirm = useConfirm();
+  const toast = useToast();
+  const isMobile = useIsMobile();
+
+  useEffect(() => {
+    window.api.settings.get().then((s) => {
+      setSettings(s as AppSettings);
+      setNextDate((s as AppSettings).next_paycheck_date ?? '');
+    });
+  }, []);
+
+  useEffect(() => {
+    setNameInput(userName);
+  }, [userName]);
+
+  const saveName = () => {
+    const trimmed = nameInput.trim();
+    if (!trimmed) return;
+    setUserName(trimmed);
+    setNameSavedAt(Date.now());
+    window.setTimeout(() => setNameSavedAt(null), 1800);
+  };
+
+  const saveNextDate = async () => {
+    await window.api.settings.update({ next_paycheck_date: nextDate || null });
+    const s = (await window.api.settings.get()) as AppSettings;
+    setSettings(s);
+    toast.success('Pay schedule updated.');
+  };
+
+  const updateNotify = async (patch: Partial<AppSettings>) => {
+    const s = (await window.api.settings.update(patch)) as AppSettings;
+    setSettings(s);
+  };
+
+  const backup = async () => {
+    const res = (await window.api.db.backup()) as { ok: boolean; path?: string };
+    if (res.ok) toast.success('Budget backed up.');
+  };
+
+  const restore = async () => {
+    const ok = await confirm({
+      title: 'Restore from a backup?',
+      description:
+        'Pick a backup file. It replaces everything in your budget. Your planner is not touched.',
+      confirmLabel: 'Choose a file',
+      destructive: true,
+    });
+    if (!ok) return;
+    try {
+      const res = await window.api.db.restore();
+      // Every screen holds the old numbers, so start the page over.
+      if (res.ok) window.location.reload();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'That backup could not be restored.');
+    }
+  };
+
+  if (!settings) return null;
+
+  const accents = Object.keys(ACCENT_LABELS) as AccentColor[];
+
+  const nameDirty = nameInput.trim() !== userName.trim() && nameInput.trim().length > 0;
+
+  return (
+    <div className="max-w-2xl space-y-6">
+      {/* The phone budget needs pay and reminder settings the desktop doesn't. */}
+      {isMobile && <PhoneSettingsExtras />}
+
+      <div className="card p-5">
+        <h2 className="font-semibold mb-1">Your profile</h2>
+        <p className="text-sm text-content-muted mb-4">
+          Your name shows at the top of More. Change it any time.
+        </p>
+        <div className="flex items-end gap-3">
+          <div className="flex-1">
+            <label className="label">Name</label>
+            <input
+              type="text"
+              className="input"
+              value={nameInput}
+              onChange={(e) => setNameInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && nameDirty) saveName();
+              }}
+              placeholder="Your name"
+              maxLength={40}
+            />
+          </div>
+          <button
+            onClick={saveName}
+            disabled={!nameDirty}
+            className="btn-primary"
+          >
+            {nameSavedAt ? (
+              <>
+                <Check size={16} /> Saved
+              </>
+            ) : (
+              <>
+                <User size={16} /> Save
+              </>
+            )}
+          </button>
+        </div>
+      </div>
+
+      <div className="card p-5">
+        <h2 className="font-semibold mb-1">Appearance</h2>
+        <p className="text-sm text-content-muted mb-4">
+          The toggle in the top right also switches themes.
+        </p>
+        <div className="grid grid-cols-2 gap-2">
+          <ThemeOption
+            active={theme === 'light'}
+            onClick={() => setTheme('light')}
+            icon={<Sun size={18} />}
+            label="Light"
+          />
+          <ThemeOption
+            active={theme === 'dark'}
+            onClick={() => setTheme('dark')}
+            icon={<Moon size={18} />}
+            label="Dark"
+          />
+        </div>
+      </div>
+
+      {/* The phone has its own fixed warm palette (index.css, html.phone), so
+          an accent picker there would do nothing. */}
+      {!isMobile && (
+      <div className="card p-5">
+        <h2 className="font-semibold mb-1">Accent color</h2>
+        <p className="text-sm text-content-muted mb-4">
+          Used for buttons, links, the wizard stepper, and goal progress accents. Each color
+          adapts automatically to light and dark mode.
+        </p>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          {accents.map((a) => (
+            <AccentOption
+              key={a}
+              color={a}
+              active={accent === a}
+              onClick={() => setAccent(a)}
+            />
+          ))}
+        </div>
+      </div>
+      )}
+
+      {!isMobile && (
+      <div className="card p-5">
+        <h2 className="font-semibold mb-1">Pay schedule</h2>
+        <p className="text-sm text-content-muted mb-4">
+          Bi-weekly cadence — set the next expected paycheck date for accurate countdowns.
+        </p>
+        <div className="flex items-end gap-3">
+          <div className="flex-1">
+            <label className="label">Next paycheck</label>
+            <input
+              type="date"
+              className="input"
+              value={nextDate}
+              onChange={(e) => setNextDate(e.target.value)}
+            />
+          </div>
+          <button onClick={saveNextDate} className="btn-primary">
+            <CalendarClock size={16} /> Save
+          </button>
+        </div>
+      </div>
+      )}
+
+      <div className="card p-5">
+        <div className="flex items-center gap-2 mb-1">
+          <Bell size={17} className="text-content-muted" />
+          <h2 className="font-semibold">Notifications</h2>
+        </div>
+        <p className="text-sm text-content-muted mb-4">
+          Desktop reminders for bills, paychecks, and budgets. Checked once a day when the app is
+          open.
+        </p>
+        <div className="space-y-1">
+          <ToggleRow
+            label="Enable notifications"
+            description="Master switch for all desktop reminders."
+            checked={settings.notify_enabled}
+            onChange={(v) => updateNotify({ notify_enabled: v })}
+          />
+          <div
+            className={
+              settings.notify_enabled ? '' : 'opacity-50 pointer-events-none select-none'
+            }
+          >
+            <div className="flex items-center justify-between py-2.5 border-t border-border">
+              <div>
+                <div className="text-sm font-medium">Remind me about bills</div>
+                <div className="text-xs text-content-muted">
+                  Warn this many days before a bill is due (overdue bills always notify).
+                </div>
+              </div>
+              <input
+                type="number"
+                min="0"
+                max="30"
+                className="input num w-20 py-1.5"
+                value={settings.notify_bill_lead_days}
+                onChange={(e) =>
+                  updateNotify({ notify_bill_lead_days: Math.max(0, Number(e.target.value) || 0) })
+                }
+              />
+            </div>
+            <ToggleRow
+              label="Paycheck reminders"
+              description="A nudge the day before and the day your paycheck arrives."
+              checked={settings.notify_paycheck}
+              onChange={(v) => updateNotify({ notify_paycheck: v })}
+            />
+            <ToggleRow
+              label="Budget alerts"
+              description="Tell me when a category goes over its monthly cap."
+              checked={settings.notify_budget}
+              onChange={(v) => updateNotify({ notify_budget: v })}
+            />
+          </div>
+        </div>
+      </div>
+
+      <div className="card p-5">
+        <h2 className="font-semibold mb-1">Data</h2>
+        <p className="text-sm text-content-muted mb-4">
+          Save your budget to a file, or load one. Backups from the Finance Dashboard app work here too.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <button onClick={backup} className="btn-outline">
+            <Download size={16} /> Back up budget
+          </button>
+          <button onClick={restore} className="btn-outline">
+            <Upload size={16} /> Restore a backup
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ToggleRow({
+  label,
+  description,
+  checked,
+  onChange,
+}: {
+  label: string;
+  description: string;
+  checked: boolean;
+  onChange: (v: boolean) => void;
+}) {
+  return (
+    <label className="flex items-center justify-between py-2.5 border-t border-border cursor-pointer">
+      <div className="pr-4">
+        <div className="text-sm font-medium">{label}</div>
+        <div className="text-xs text-content-muted">{description}</div>
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        aria-label={label}
+        onClick={() => onChange(!checked)}
+        className={`relative w-11 h-6 rounded-full transition shrink-0 ${
+          checked ? 'bg-brand' : 'bg-surface-3 border border-border'
+        }`}
+      >
+        <span
+          className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow-soft transition-transform ${
+            checked ? 'translate-x-5' : ''
+          }`}
+        />
+      </button>
+    </label>
+  );
+}
+
+function ThemeOption({
+  active,
+  onClick,
+  icon,
+  label,
+}: {
+  active: boolean;
+  onClick: () => void;
+  icon: React.ReactNode;
+  label: string;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      className={`rounded-xl border p-4 flex items-center gap-3 transition text-left ${
+        active
+          ? 'border-brand bg-brand-soft text-brand'
+          : 'border-border bg-surface-3 text-content hover:bg-surface-3/70'
+      }`}
+    >
+      <div
+        className={`w-9 h-9 rounded-lg grid place-items-center ${
+          active ? 'bg-brand text-white dark:text-slate-900' : 'bg-surface-2 text-content-muted'
+        }`}
+      >
+        {icon}
+      </div>
+      <div>
+        <div className="font-medium">{label}</div>
+        <div className="text-xs text-content-muted">{active ? 'Currently active' : 'Select'}</div>
+      </div>
+    </button>
+  );
+}
+
+function AccentOption({
+  color,
+  active,
+  onClick,
+}: {
+  color: AccentColor;
+  active: boolean;
+  onClick: () => void;
+}) {
+  const swatch = ACCENT_SWATCH[color];
+  return (
+    <button
+      onClick={onClick}
+      className={`relative rounded-xl border p-3 flex items-center gap-3 transition text-left ${
+        active
+          ? 'border-content/30 bg-surface-3'
+          : 'border-border bg-surface-3 hover:bg-surface-3/70'
+      }`}
+    >
+      <div
+        className="w-9 h-9 rounded-lg shadow-soft grid place-items-center text-white"
+        style={{ backgroundColor: swatch }}
+      >
+        {active && <Check size={16} strokeWidth={3} />}
+      </div>
+      <div className="flex-1">
+        <div className="font-medium text-sm">{ACCENT_LABELS[color]}</div>
+        <div className="text-xs text-content-muted">{active ? 'Active' : 'Click to use'}</div>
+      </div>
+    </button>
+  );
+}

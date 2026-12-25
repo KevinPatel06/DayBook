@@ -1,0 +1,87 @@
+name: iOS IPA
+
+# Checks everything, builds an unsigned IPA, and publishes it as a GitHub Release to download on the iPhone.
+# Docs-only commits can skip the build with [skip ci] in the commit message.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ios-ipa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # On Linux first: Mac time is scarce, so don't spend it on a build that would fail.
+  app:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+
+  budget:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: budget/package-lock.json
+      - run: npm --prefix budget ci
+      - run: npm run check:budget
+      - run: npm run budget
+      - uses: actions/upload-artifact@v4
+        with:
+          name: budget-page
+          path: assets/budget
+          if-no-files-found: error
+
+  build:
+    needs: [app, budget]
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      BUILD_NUMBER: ${{ github.run_number }}
+      CI: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: actions/download-artifact@v4
+        with:
+          name: budget-page
+          path: assets/budget
+
+      # Expo SDK 58 needs a recent Xcode; pick the newest stable one installed on the runner.
+      - name: Select newest stable Xcode
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_*.app | grep -viE 'beta|_rc' | sort -V | tail -1)
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+
+      - run: npm ci
+
+      - name: Generate the iOS project
+        run: npx expo prebuild --platform ios --clean
+
+      - name: Build unsigned IPA
+        run: bash scripts/build-ipa.sh
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "build-$GITHUB_RUN_NUMBER" dist/DayBook.ipa \
+            --target "$GITHUB_SHA" --title "Build $GITHUB_RUN_NUMBER" \
+            --notes "Unsigned IPA. Commit $GITHUB_SHA."

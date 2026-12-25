@@ -1,0 +1,82 @@
+import { type AddContext, type AddItem, nextKind, parseItem, splitText } from './parse';
+
+// A Friday.
+const today = '2026-12-25';
+const ctx: AddContext = {
+  today,
+  budgetOpen: true,
+  categories: [{ id: 1, name: 'Dining' }, { id: 2, name: 'Gas' }, { id: 3, name: 'Groceries' }],
+  history: [],
+};
+const item = (raw: string, over: Partial<AddContext> = {}) => parseItem(raw, { ...ctx, ...over });
+const brief = (i: AddItem) => [i.kind, i.title, i.detail];
+
+test('the four kinds from the mockup', () => {
+  expect(splitText('coffee 5, gas 50 yesterday, dinner with Sam fri 7:30, call the dentist').map((r) => brief(item(r)))).toEqual([
+    ['expense', 'Coffee', '$5.00 · Dining · Today'],
+    ['expense', 'Gas', '$50.00 · Gas · Yesterday'],
+    ['plan', 'Dinner with Sam', 'Today · 7:30 PM'],
+    ['task', 'Call the dentist', 'Priorities · Soon'],
+  ]);
+});
+
+test('"and" splits only when both sides stand alone', () => {
+  expect(splitText('coffee 5 and gas 50')).toEqual(['coffee 5', 'gas 50']);
+  expect(splitText('dinner with Sam and Alex sat 7')).toEqual(['dinner with Sam and Alex sat 7']);
+  expect(splitText('mac and cheese 12')).toEqual(['mac and cheese 12']);
+  expect(splitText('call mom and pay rent')).toEqual(['call mom', 'pay rent']);
+  expect(splitText('laptop 1,200; milk 4\n\n , ')).toEqual(['laptop 1,200', 'milk 4']);
+  expect(item('mac and cheese 12')).toMatchObject({ kind: 'expense', title: 'Mac and cheese', expense: { amount: 12 } });
+});
+
+test.each([
+  ['movie sat 8', 'Tomorrow · 8:00 PM'],
+  ['gym mon 9', 'Mon, Dec 28th · 9:00 AM'],
+  ['breakfast sun 7:30', 'Sun, Dec 27th · 7:30 AM'],
+  ['lunch tomorrow', 'Tomorrow · Afternoon'],
+  ['dinner tonight', 'Today · Evening'],
+  ['dentist jan 5 at 3pm', 'Tue, Jan 5th · 3:00 PM'],
+  ['haircut next fri 12', 'Fri, Jan 1st · 12:00 PM'],
+  ['party in 2 weeks', 'Fri, Jan 8th · Evening'],
+  ['meeting mon 14:15', 'Mon, Dec 28th · 2:15 PM'],
+  ['brunch sun 12:30', 'Sun, Dec 27th · 12:30 PM'],
+])('"%s" is a plan: %s', (raw, detail) => {
+  expect(item(raw)).toMatchObject({ kind: 'plan', detail, problem: null });
+});
+
+test.each([
+  ['$20 lunch fri', 20, '2026-12-25'],
+  ['gas thu 50', 50, '2026-12-24'],
+  ['groceries 84.20', 84.2, today],
+  ['coffee today 5', 5, today],
+  ['uber last sat 18', 18, '2026-12-19'],
+  ['rent 1,450', 1450, today],
+])('"%s" is an expense', (raw, amount, date) => {
+  expect(item(raw)).toMatchObject({ kind: 'expense', problem: null, expense: { amount, date } });
+});
+
+test('tasks keep their day as a due date, and notes lose their prefix', () => {
+  expect(item('pay rent tomorrow')).toMatchObject({ kind: 'task', title: 'Pay rent', due: '2026-12-26', detail: 'Priorities · due Tomorrow' });
+  expect(brief(item('idea: a map of cafes'))).toEqual(['note', 'A map of cafes', 'Notes to sort']);
+});
+
+test('a plan past the planner’s 8 weeks becomes a task due that day', () => {
+  expect(item('concert apr 10')).toMatchObject({ kind: 'task', title: 'Concert', due: '2027-04-10' });
+  expect(parseItem('concert apr 10', ctx, 'plan')).toMatchObject({ problem: 'Plans go up to 8 weeks ahead' });
+});
+
+test('changing the kind re-reads the text, and says what is missing', () => {
+  expect(parseItem('call the dentist', ctx, 'expense')).toMatchObject({ kind: 'expense', problem: 'Add an amount' });
+  expect(parseItem('dinner fri 7', ctx, 'expense')).toMatchObject({ problem: null, expense: { amount: 7 } });
+  expect(parseItem('call the dentist', ctx, 'plan')).toMatchObject({ detail: 'Today · Evening', problem: null });
+  expect(item('coffee 5', { budgetOpen: false }).problem).toBe("The budget couldn't open");
+  expect(['expense', 'plan', 'task', 'note'].map((k) => nextKind(k as never))).toEqual(['plan', 'task', 'note', 'expense']);
+});
+
+test('odd text never throws and always has a title', () => {
+  for (const raw of ['5', '$', 'fri', '7:30', 'feb 31', 'at 9', '!!!', '99:99', 'and', '🍕 12', 'tomorrow', '0', '-5']) {
+    const i = item(raw);
+    expect(i.title.length).toBeGreaterThan(0);
+    expect(i.detail.length).toBeGreaterThan(0);
+  }
+});
