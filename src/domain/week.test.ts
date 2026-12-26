@@ -1,3 +1,4 @@
+import { deleteCategory, saveCategory } from './categories';
 import { localISO, routineState } from '../test/fixtures';
 import { openDays } from './lifecycle';
 import { moveStandingPlan } from './plans';
@@ -32,8 +33,8 @@ test('day cards list all-day first, then by time', () => {
   };
   const tuesday = buildWeek(s, wednesday, 0).days[1];
   expect(tuesday.cards).toEqual([
-    { key: 'event:ad', time: 'All day', title: 'All-day A', kind: 'event', source: 'iphone', eventKey: 'ad' },
-    { key: 'plan:p1', time: '8:00 PM', title: 'Plan 1', kind: 'dinner', source: 'plan', planId: 'p1' },
+    { key: 'event:ad', time: 'All day', title: 'All-day A', kind: 'event', color: 'blue', source: 'iphone', eventKey: 'ad' },
+    { key: 'plan:p1', time: '8:00 PM', title: 'Plan 1', kind: 'dinner', color: 'amber', source: 'plan', planId: 'p1' },
   ]);
   expect(tuesday.hasPlans).toBe(true);
 });
@@ -71,7 +72,7 @@ test('a day with only a recurring plan has plans', () => {
   const friday = buildWeek(state(), wednesday, 0).days[4];
   expect(friday.hasPlans).toBe(true);
   expect(friday.cards).toEqual([
-    { key: 'rec:fr', time: 'Evening', title: 'Recurring F', kind: 'hangout', source: 'routine', standing: { planId: 'fr', from: '2026-11-06', moved: false } },
+    { key: 'rec:fr', time: 'Evening', title: 'Recurring F', kind: 'hangout', color: 'green', source: 'routine', standing: { planId: 'fr', from: '2026-11-06', moved: false } },
   ]);
 });
 
@@ -210,4 +211,19 @@ test('a standing plan moved for one week shows on its new day only, that week', 
   expect(buildWeek(s, wednesday, 1).days[4].cards).toEqual([
     expect.objectContaining({ title: 'Recurring F', standing: { planId: 'fr', from: '2026-11-13', moved: false } }),
   ]);
+});
+
+test("the month's key lists the owner's own categories, and a renamed one", () => {
+  expect(buildMonth(state(), wednesday, 0).legend.map((l) => l.label)).toEqual(['Hangouts', 'Birthdays', 'Other']);
+  let s = saveCategory(state(), { name: 'Climbing', color: 'teal', remind: [2] }).state;
+  s = saveCategory(s, { name: 'Friends', color: 'purple', remind: [] }, 'hangout').state;
+  expect(buildMonth(s, wednesday, 0).legend).toEqual([
+    { kind: 'hangout', label: 'Friends', color: 'purple' },
+    { kind: 'birthday', label: 'Birthdays', color: 'pink' },
+    { kind: expect.any(String), label: 'Climbing', color: 'teal' },
+    { kind: 'other', label: 'Other', color: 'blue' },
+  ]);
+  // Without a Hangout category, a lunch stands for itself, and the key has it.
+  const without = buildMonth(deleteCategory(s, 'hangout'), wednesday, 0);
+  expect(without.legend.map((l) => l.kind)).toEqual(expect.arrayContaining(['lunch', 'dinner', 'other']));
 });

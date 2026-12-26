@@ -145,6 +145,11 @@ export interface AppSettings {
   pay_frequency: PayFrequency;
   notify_daily_log: boolean; // daily "log today's expenses" reminder
   notify_daily_time: string; // 'HH:mm', local
+  /** How often to be asked to log expenses, set on DayBook's Notifications page. */
+  notify_log_every: 'daily' | 'weekly';
+  notify_log_weekday: number; // for 'weekly': 0 = Monday … 6 = Sunday
+  /** Stay quiet on a day that already has an expense. */
+  notify_log_skip: boolean;
   notify_new_month: boolean;
   notify_weekly_report: boolean;
   /** The user tapped "Not for me" on the empty Contributions section (phone). */

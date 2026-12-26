@@ -7,7 +7,7 @@ import { answerPage, pageCall } from './bridge';
 import { type Budget, NEWEST_BUDGET_VERSION, checkBudgetCopy, createBudget, plainSqliteBytes } from './budget';
 import type { SqlValue, SyncSqlite } from './sqlite';
 import { wrapSqlite } from './sqlite';
-import { budgetSummary } from './summary';
+import { NO_BUDGET, budgetSummary, moneyFacts } from './summary';
 
 function nodeSqlite(): SyncSqlite {
   const db = new DatabaseSync(':memory:');
@@ -121,16 +121,33 @@ test('desktop backups are turned into ordinary files, and other files are refuse
 });
 
 test("Home's gauge shows the share of the plan still left", () => {
-  expect(budgetSummary()).toEqual({ left: 0, needs: 'Set up' });
+  expect(budgetSummary()).toMatchObject({ ready: false, left: 0, needs: 'Set up' });
   repo.updateSettings({ onboarded: true });
   const month = repo.budgetMonth().month;
   const food = repo.listExpenseCategories()[0].id;
   repo.saveBudgetPlan(month, [{ kind: 'spend', ref_id: food, amount: 200 }], true);
-  expect(budgetSummary()).toEqual({ left: 1, needs: null });
+  expect(budgetSummary()).toMatchObject({ ready: true, left: 1, amount: 200, needs: null });
+  expect(budgetSummary().perDay * budgetSummary().daysLeft).toBeCloseTo(200);
   repo.createExpense({ description: 'A', amount: 50, date: `${month}-01`, category_id: food });
   expect(budgetSummary().left).toBeCloseTo(0.75);
   repo.createExpense({ description: 'B', amount: 500, date: `${month}-01`, category_id: food });
-  expect(budgetSummary().left).toBe(0);
+  expect(budgetSummary()).toMatchObject({ left: 0, amount: -350, perDay: 0 });
+});
+
+test('what the Money tile says', () => {
+  const b = { ready: true, left: 0.5, amount: 1204.4, perDay: 23.9, daysLeft: 9, needs: null };
+  expect(moneyFacts(b)).toEqual({ big: '$1,204', under: 'left to spend', extra: '$23 a day', short: '$1,204 left' });
+  expect(moneyFacts({ ...b, amount: -35.2 })).toEqual({ big: '$35', under: 'over this month', extra: null, short: '$35 over' });
+  expect(moneyFacts(NO_BUDGET).big).toBe('Set up');
+});
+
+test('only expenses the owner put in count as logged', () => {
+  expect(repo.loggedOn('2026-12-25')).toBe(false);
+  raw.execSync("INSERT INTO recurring_expenses (description, amount, frequency, anchor_date, archived) VALUES ('Rent', 900, 'monthly', '2026-12-25', 1)");
+  repo.createExpense({ description: 'Rent', amount: 900, date: '2026-12-25', category_id: null }, 1);
+  expect(repo.loggedOn('2026-12-25')).toBe(false);
+  repo.createExpense({ description: 'Coffee', amount: 5, date: '2026-12-25', category_id: null });
+  expect(repo.loggedOn('2026-12-25')).toBe(true);
 });
 
 test('the newest version a backup may have matches the budget’s own migrations', () => {

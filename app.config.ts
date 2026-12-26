@@ -1,7 +1,29 @@
 import type { ConfigContext, ExpoConfig } from 'expo/config';
 
+const BUNDLE_ID = 'com.kevinpatel.daybook';
+/** Where DayBook leaves what its widgets show. Signing apps may rename it; patches/expo-widgets finds the new name. */
+const APP_GROUP = `group.${BUNDLE_ID}`;
+
 // Identity must stay stable across builds so each IPA installs over the last one and keeps its data.
 // CI sets BUILD_NUMBER to the GitHub Actions run number.
+/** Home and lock screen widgets. Each one's code is the file named here, under src/widgets/. */
+const widget = (name: string, displayName: string, description: string, supportedFamilies: string[], contentMarginsDisabled = false) => ({
+  name,
+  displayName,
+  description,
+  ios: { supportedFamilies, contentMarginsDisabled, initialLayout: `./src/widgets/${name}Widget.tsx` },
+});
+
+export const WIDGETS = [
+  widget('AddAnything', 'Add anything', 'Opens ready to type. Lists what you wrote, and saves it.', ['systemMedium', 'systemLarge']),
+  widget('NextDays', 'Next 7 days', 'Your plans and birthdays from today.', ['systemMedium', 'systemLarge']),
+  widget('Plan', 'Plan', 'Opens Plan.', ['systemSmall', 'accessoryCircular'], true),
+  widget('Money', 'Money', 'Opens Money.', ['systemSmall', 'accessoryCircular'], true),
+  widget('LeftToSpend', 'Left to spend', "How much of this month's budget is left.", ['systemSmall', 'systemMedium', 'accessoryCircular', 'accessoryRectangular']),
+  widget('NextUp', 'Next up', 'The next thing on your day.', ['systemSmall', 'accessoryRectangular', 'accessoryInline']),
+  widget('Priorities', 'Priorities', 'Your open tasks. Tick them off here.', ['systemMedium', 'systemLarge']),
+];
+
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: 'DayBook',
@@ -12,7 +34,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   icon: './assets/icon.png',
   userInterfaceStyle: 'automatic',
   ios: {
-    bundleIdentifier: 'com.kevinpatel.daybook',
+    bundleIdentifier: BUNDLE_ID,
     buildNumber: process.env.BUILD_NUMBER ?? '1',
     supportsTablet: false,
   },
@@ -37,6 +59,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     'expo-sqlite',
     // Reminders are set on the phone itself, so no push service or its sign-off is needed.
     ['expo-notifications', { enableRemoteNotifications: false }],
+    ['expo-widgets', { groupIdentifier: APP_GROUP, bundleIdentifier: `${BUNDLE_ID}.widgets`, widgets: WIDGETS }],
+    ['expo-splash-screen', { image: './assets/icon.png', imageWidth: 120, backgroundColor: '#E9EBEE', dark: { image: './assets/icon.png', backgroundColor: '#111214' } }],
     'expo-sharing',
     'expo-status-bar',
     'expo-router',

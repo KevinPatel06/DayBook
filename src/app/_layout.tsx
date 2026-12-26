@@ -1,22 +1,28 @@
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import * as Notifications from 'expo-notifications';
+import { type Href, Stack, router } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { AppState, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { getSettings } from '../../budget/core/repo';
 import { type BudgetState, BudgetProvider } from '../budget/BudgetContext';
-import { type OpenBudget, openBudget } from '../budget/openBudget';
-import { runDailyCheck, scheduleReminders } from '../budget/reminders';
-import { bootState, refreshDay } from '../data/boot';
-import { syncFromPhone } from '../data/calendarSync';
+import { openBudget } from '../budget/openBudget';
+import { bootState } from '../data/boot';
 import { openAppDb } from '../data/openDb';
 import { type Store, createStore } from '../data/store';
 import { StoreProvider } from '../data/StoreContext';
-import { toISODate } from '../lib/dates';
+import { startServices } from '../services';
 import { FONT_ASSETS } from '../ui/fonts';
 import { useTheme } from '../ui/ThemeContext';
+
+// Widgets and reminders open straight into a screen; Home is always underneath to go back to.
+export const unstable_settings = { anchor: 'index' };
+
+// The launch picture stays until the first screen is drawn, then fades: no blank moment in between.
+SplashScreen.preventAutoHideAsync().catch(() => {});
+SplashScreen.setOptions({ duration: 220, fade: true });
 
 /** The planner still works when the budget can't be opened, so a failure here is kept, not thrown. */
 function tryOpenBudget(): BudgetState {
@@ -28,44 +34,19 @@ function tryOpenBudget(): BudgetState {
   }
 }
 
-/** Reminders start as soon as there is a budget to remind about: at launch, after setup, or after a restore. */
-function startReminders(budget: OpenBudget): void {
-  const set = () => scheduleReminders().catch((e) => console.warn('Reminders not set', e));
-  if (getSettings().onboarded) {
-    set();
-    return;
-  }
-  const stop = budget.subscribe(() => {
-    if (!getSettings().onboarded) return;
-    stop();
-    set();
-  });
-}
-
-const remind = (budget: BudgetState | null) => {
-  if (budget?.ok) runDailyCheck().catch((e) => console.warn('Reminder check failed', e));
-};
-
 export default function RootLayout() {
   const [fontsLoaded] = useFonts(FONT_ASSETS);
-  const [store, setStore] = useState<Store | null>(null);
-  const [budget, setBudget] = useState<BudgetState | null>(null);
+  const [data, setData] = useState<{ store: Store; budget: BudgetState } | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
 
   useEffect(() => {
     let alive = true;
     (async () => {
       try {
-        const s = await createStore(await openAppDb());
-        bootState(s, new Date());
-        const b = tryOpenBudget();
-        if (alive) {
-          setBudget(b);
-          setStore(s);
-        }
-        if (b.ok) startReminders(b.budget);
-        remind(b);
-        syncFromPhone(s, new Date()).catch((e) => console.warn('Calendar sync failed', e));
+        const store = await createStore(await openAppDb());
+        bootState(store, new Date());
+        const budget = tryOpenBudget();
+        if (alive) setData({ store, budget });
       } catch (e) {
         if (alive) setFailure(e instanceof Error ? e.message : String(e));
       }
@@ -75,28 +56,11 @@ export default function RootLayout() {
     };
   }, []);
 
+  const ready = !!failure || (fontsLoaded && !!data);
   useEffect(() => {
-    if (!store) return;
-    const sub = AppState.addEventListener('change', (state) => {
-      if (state !== 'active') return;
-      refreshDay(store, new Date());
-      remind(budget);
-      syncFromPhone(store, new Date()).catch((e) => console.warn('Calendar sync failed', e));
-    });
-    // Roll the day over at midnight even if the app stays open.
-    let day = toISODate(new Date());
-    const tick = setInterval(() => {
-      const today = toISODate(new Date());
-      if (today !== day) {
-        day = today;
-        refreshDay(store, new Date());
-      }
-    }, 60_000);
-    return () => {
-      sub.remove();
-      clearInterval(tick);
-    };
-  }, [store, budget]);
+    if (ready) SplashScreen.hideAsync().catch(() => {});
+  }, [ready]);
+  useEffect(() => (ready && data ? startServices(data.store, data.budget) : undefined), [ready, data]);
 
   if (failure) {
     return (
@@ -106,12 +70,12 @@ export default function RootLayout() {
       </View>
     );
   }
-  if (!fontsLoaded || !store || !budget) return null;
+  if (!ready || !data) return null;
 
   return (
     <SafeAreaProvider>
-      <StoreProvider store={store}>
-        <BudgetProvider state={budget}>
+      <StoreProvider store={data.store}>
+        <BudgetProvider state={data.budget}>
           <AppStack />
         </BudgetProvider>
       </StoreProvider>
@@ -119,8 +83,20 @@ export default function RootLayout() {
   );
 }
 
+/** A tapped reminder opens the screen it's about. */
+function useReminderTaps() {
+  const response = Notifications.useLastNotificationResponse();
+  useEffect(() => {
+    const href = response?.notification.request.content.data?.href;
+    if (typeof href !== 'string') return;
+    Notifications.clearLastNotificationResponse();
+    router.navigate(href as Href);
+  }, [response]);
+}
+
 function AppStack() {
   const t = useTheme();
+  useReminderTaps();
   const sheet = {
     presentation: 'formSheet' as const,
     sheetGrabberVisible: true,
@@ -132,9 +108,12 @@ function AppStack() {
       <StatusBar style={t.dark ? 'light' : 'dark'} />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: t.bg } }}>
         <Stack.Screen name="index" />
+        <Stack.Screen name="add" options={{ ...sheet, sheetAllowedDetents: [1], contentStyle: { backgroundColor: t.bg } }} />
         <Stack.Screen name="planner" />
         <Stack.Screen name="money" />
         <Stack.Screen name="settings" />
+        <Stack.Screen name="notifications" />
+        <Stack.Screen name="category/[id]" options={{ ...sheet, sheetAllowedDetents: [1] }} />
         <Stack.Screen name="notes" />
         <Stack.Screen name="day/[date]" options={{ ...sheet, sheetAllowedDetents: [0.75, 1] }} />
         <Stack.Screen name="quick-add" options={{ ...sheet, sheetAllowedDetents: 'fitToContents' }} />

@@ -1,6 +1,5 @@
 import { emptyState } from './template';
 import {
-  QUICK_PICKS,
   canSavePlan,
   moveStandingPlan,
   standingPlanDate,
@@ -11,46 +10,50 @@ import {
 
 const today = '2026-11-04'; // Wednesday; this week starts Nov 2
 const now = new Date(2026, 10, 4, 12, 0);
-const dinner = QUICK_PICKS.find((p) => p.title === 'Dinner')!;
+const categories = emptyState().settings.planCategories;
 
 test('picking a kind sets the kind and its usual time, and leaves the name alone', () => {
-  expect(QUICK_PICKS.map((p) => [p.title, p.kind, p.when])).toEqual([
-    ['Lunch', 'lunch', { kind: 'block', block: 'afternoon' }],
-    ['Dinner', 'dinner', { kind: 'block', block: 'evening' }],
-    ['Hangout', 'hangout', { kind: 'block', block: 'evening' }],
+  expect(['lunch', 'dinner', 'hangout'].map((k) => pickKind(newDraft(today), k).when)).toEqual([
+    { kind: 'block', block: 'afternoon' },
+    { kind: 'block', block: 'evening' },
+    { kind: 'block', block: 'evening' },
   ]);
-  const d = pickKind(typeTitle(newDraft(today), 'Dinner with Sam'), dinner);
+  const d = pickKind(typeTitle(newDraft(today), 'Dinner with Sam'), 'dinner');
   expect(d).toMatchObject({ title: 'Dinner with Sam', kind: 'dinner', when: { kind: 'block', block: 'evening' }, addToCalendar: true });
 });
 
 test('typing a name keeps the kind; tapping the kind again clears it', () => {
-  const d = typeTitle(pickKind(newDraft(today), dinner), 'Sam and Alex');
+  const d = typeTitle(pickKind(newDraft(today), 'dinner'), 'Sam and Alex');
   expect(d).toMatchObject({ title: 'Sam and Alex', kind: 'dinner' });
-  expect(pickKind(d, dinner).kind).toBe('other');
+  expect(pickKind(d, 'dinner').kind).toBe('other');
 });
 
 test('a picked time stays when the kind changes; a kind default follows the kind', () => {
-  const lunch = QUICK_PICKS.find((p) => p.kind === 'lunch')!;
   const timed = { ...newDraft(today), when: { kind: 'at' as const, time: 19 * 60 } };
-  expect(pickKind(timed, lunch).when).toEqual({ kind: 'at', time: 19 * 60 });
-  expect(pickKind(pickKind(newDraft(today), dinner), lunch).when).toEqual({ kind: 'block', block: 'afternoon' });
+  expect(pickKind(timed, 'lunch').when).toEqual({ kind: 'at', time: 19 * 60 });
+  expect(pickKind(pickKind(newDraft(today), 'dinner'), 'lunch').when).toEqual({ kind: 'block', block: 'afternoon' });
+});
+
+test("the owner's own category keeps whatever time was picked", () => {
+  expect(pickKind(newDraft(today), 'climbing')).toMatchObject({ kind: 'climbing', when: null });
+  expect(pickKind(pickKind(newDraft(today), 'dinner'), 'climbing').when).toEqual({ kind: 'block', block: 'evening' });
 });
 
 test('a plan needs a name or a kind, a time and days inside the window', () => {
   const ok = { ...newDraft(today, 'Plan'), when: { kind: 'at' as const, time: 20 * 60 } };
   const on = (date: string) => ({ ...ok, date, endDate: date });
-  expect(canSavePlan(ok, today)).toBe(true);
-  expect(canSavePlan({ ...ok, title: '   ' }, today)).toBe(false);
-  expect(canSavePlan(pickKind({ ...ok, title: '' }, dinner), today)).toBe(true);
-  expect(canSavePlan({ ...ok, when: null }, today)).toBe(false);
-  expect(canSavePlan(on('2027-01-04'), today)).toBe(false); // 63 days after Monday Nov 2
-  expect(canSavePlan(on('2027-01-03'), today)).toBe(true);
-  expect(canSavePlan(on('2026-11-01'), today)).toBe(false);
-  expect(canSavePlan({ ...ok, endDate: '2027-01-04' }, today)).toBe(false);
-  expect(canSavePlan({ ...ok, when: { kind: 'range', start: 20 * 60, end: 20 * 60 } }, today)).toBe(false);
-  expect(canSavePlan({ ...ok, when: { kind: 'range', start: 20 * 60, end: 23 * 60 } }, today)).toBe(true);
+  expect(canSavePlan(ok, today, categories)).toBe(true);
+  expect(canSavePlan({ ...ok, title: '   ' }, today, categories)).toBe(false);
+  expect(canSavePlan(pickKind({ ...ok, title: '' }, 'dinner'), today, categories)).toBe(true);
+  expect(canSavePlan({ ...ok, when: null }, today, categories)).toBe(false);
+  expect(canSavePlan(on('2027-01-04'), today, categories)).toBe(false); // 63 days after Monday Nov 2
+  expect(canSavePlan(on('2027-01-03'), today, categories)).toBe(true);
+  expect(canSavePlan(on('2026-11-01'), today, categories)).toBe(false);
+  expect(canSavePlan({ ...ok, endDate: '2027-01-04' }, today, categories)).toBe(false);
+  expect(canSavePlan({ ...ok, when: { kind: 'range', start: 20 * 60, end: 20 * 60 } }, today, categories)).toBe(false);
+  expect(canSavePlan({ ...ok, when: { kind: 'range', start: 20 * 60, end: 23 * 60 } }, today, categories)).toBe(true);
   // A weekend away can end earlier in the day than it started.
-  expect(canSavePlan({ ...ok, endDate: '2026-11-08', when: { kind: 'range', start: 18 * 60, end: 12 * 60 } }, today)).toBe(true);
+  expect(canSavePlan({ ...ok, endDate: '2026-11-08', when: { kind: 'range', start: 18 * 60, end: 12 * 60 } }, today, categories)).toBe(true);
 });
 
 test('the day strip picks one day, or a run of days', () => {
@@ -83,7 +86,7 @@ test('a long plan saves its last day; a one-day plan has none', () => {
 });
 
 test('saving creates a plan, and editing keeps its identity and calendar event', () => {
-  const draft = { ...pickKind(newDraft('2026-11-05'), dinner), note: 'Bring something' };
+  const draft = { ...pickKind(newDraft('2026-11-05'), 'dinner'), note: 'Bring something' };
   const { state, id } = savePlan(emptyState(), draft, now);
   const created = state.plans[id];
   expect(created).toMatchObject({ id, title: 'Dinner', date: '2026-11-05', kind: 'dinner', note: 'Bring something', addToCalendar: true, createdAt: now.toISOString(), noteUpdatedAt: now.toISOString() });

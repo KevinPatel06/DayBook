@@ -1,0 +1,61 @@
+diff --git a/node_modules/expo-widgets/ios/WidgetsStorage.swift b/node_modules/expo-widgets/ios/WidgetsStorage.swift
+index 86f9d6c..a9cf1b2 100644
+--- a/node_modules/expo-widgets/ios/WidgetsStorage.swift
++++ b/node_modules/expo-widgets/ios/WidgetsStorage.swift
+@@ -1,5 +1,55 @@
++import Foundation
++
++/// DayBook: finds the app group this copy was really signed with.
++///
++/// The app and its widgets share data through an app group. Sideloading tools rename that group when they
++/// sign: AltStore and SideStore list the new name under ALTAppGroups, Sideloadly and certificate signers
++/// only leave it in the provisioning profile. With the built-in name alone, widgets would stay empty.
++enum AppGroupResolver {
++  static func resolve() -> String? {
++    let configured = Bundle.main.object(forInfoDictionaryKey: "ExpoWidgetsAppGroupIdentifier") as? String
++    let granted = candidates(configured: configured).first {
++      FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: $0) != nil
++    }
++    return granted ?? configured
++  }
++
++  /// The built-in name first, then renamed ones, with those made from the built-in name ahead of the rest.
++  /// Sorted, so the app and its widgets always settle on the same one.
++  private static func candidates(configured: String?) -> [String] {
++    let bundles = [Bundle.main] + (hostApp.map { [$0] } ?? [])
++    let listed = bundles.flatMap { $0.object(forInfoDictionaryKey: "ALTAppGroups") as? [String] ?? [] }
++    let signed = bundles.flatMap(profileGroups)
++    let renamed = (listed.sorted() + signed.sorted()).filter { $0.hasPrefix("group.") }
++    guard let configured else { return renamed }
++    return [configured] + renamed.filter { $0.hasPrefix(configured) } + renamed.filter { !$0.hasPrefix(configured) }
++  }
++
++  /// The app around a widget extension: DayBook.app/PlugIns/Widgets.appex.
++  private static var hostApp: Bundle? {
++    let url = Bundle.main.bundleURL
++    guard url.pathExtension == "appex" else { return nil }
++    return Bundle(url: url.deletingLastPathComponent().deletingLastPathComponent())
++  }
++
++  /// The groups in a bundle's provisioning profile: a signed envelope around a plain property list.
++  private static func profileGroups(in bundle: Bundle) -> [String] {
++    guard let url = bundle.url(forResource: "embedded", withExtension: "mobileprovision"),
++          let data = try? Data(contentsOf: url),
++          let start = data.range(of: Data("<?xml".utf8)),
++          let end = data.range(of: Data("</plist>".utf8), in: start.lowerBound..<data.endIndex),
++          let plist = try? PropertyListSerialization.propertyList(
++            from: data.subdata(in: start.lowerBound..<end.upperBound), format: nil
++          ) as? [String: Any],
++          let entitlements = plist["Entitlements"] as? [String: Any] else {
++      return []
++    }
++    return entitlements["com.apple.security.application-groups"] as? [String] ?? []
++  }
++}
++
+ public enum WidgetsStorage {
+-  public static var appGroupIdentifier: String? = Bundle.main.object(forInfoDictionaryKey: "ExpoWidgetsAppGroupIdentifier") as? String
++  public static var appGroupIdentifier: String? = AppGroupResolver.resolve()
+   static let defaults = UserDefaults(suiteName: appGroupIdentifier)
+ 
+   static func set(_ value: [String: Any], forKey key: String) {

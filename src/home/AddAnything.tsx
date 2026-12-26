@@ -11,39 +11,48 @@ import { type AddItem, type AddKind, KIND_NAME, nextKind } from './parse';
 
 const KIND_ICON: Record<AddKind, IconName> = { expense: 'cash', plan: 'cal', task: 'flag', note: 'note' };
 
-/** What was caught, one row each. Tapping the kind on the right changes it. */
-export function Caught({ items, onKind }: { items: AddItem[]; onKind: (index: number, kind: AddKind) => void }) {
-  const t = useTheme();
+type ListProps = { items: AddItem[]; onKind: (index: number, kind: AddKind) => void };
+
+/** The list on Home: it sits on the box and scrolls when it's long. */
+export function Caught(props: ListProps) {
   return (
     <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, justifyContent: 'flex-end' }} keyboardShouldPersistTaps="handled">
-      <View style={[styles.list, { backgroundColor: t.card }, shadow(t)]}>
-        {items.map((it, i) => (
-          <View key={`${i}:${it.raw}`} style={[styles.row, i > 0 && { borderTopWidth: 1, borderTopColor: t.line }]}>
-            <View style={[styles.icon, { backgroundColor: t.fieldBg }]}>
-              <Icon name={KIND_ICON[it.kind]} size={20} color={t.ink} />
-            </View>
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Txt size={16} weight={600} color={t.ink} numberOfLines={1}>
-                {it.title}
-              </Txt>
-              <Txt size={13} weight={it.problem ? 600 : 500} color={it.problem ? t.accentText : t.muted} numberOfLines={1}>
-                {it.detail}
-              </Txt>
-            </View>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`${it.title} is a ${KIND_NAME[it.kind].toLowerCase()}. Change to ${KIND_NAME[nextKind(it.kind)].toLowerCase()}.`}
-              onPress={() => onKind(i, nextKind(it.kind))}
-              style={({ pressed }) => [styles.kind, { backgroundColor: t.fieldBg, opacity: pressed ? 0.7 : 1 }]}
-            >
-              <Txt size={14} weight={600} color={t.ink}>
-                {KIND_NAME[it.kind]}
-              </Txt>
-            </Pressable>
-          </View>
-        ))}
-      </View>
+      <CaughtList {...props} />
     </ScrollView>
+  );
+}
+
+/** What was caught, one row each. Tapping the kind on the right changes it. */
+export function CaughtList({ items, onKind }: ListProps) {
+  const t = useTheme();
+  return (
+    <View style={[styles.list, { backgroundColor: t.card }, shadow(t)]}>
+      {items.map((it, i) => (
+        <View key={`${i}:${it.raw}`} style={[styles.row, i > 0 && { borderTopWidth: 1, borderTopColor: t.line }]}>
+          <View style={[styles.icon, { backgroundColor: t.fieldBg }]}>
+            <Icon name={KIND_ICON[it.kind]} size={20} color={t.ink} />
+          </View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Txt size={16} weight={600} color={t.ink} numberOfLines={1}>
+              {it.title}
+            </Txt>
+            <Txt size={13} weight={it.problem ? 600 : 500} color={it.problem ? t.accentText : t.muted} numberOfLines={1}>
+              {it.detail}
+            </Txt>
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${it.title} is a ${KIND_NAME[it.kind].toLowerCase()}. Change to ${KIND_NAME[nextKind(it.kind)].toLowerCase()}.`}
+            onPress={() => onKind(i, nextKind(it.kind))}
+            style={({ pressed }) => [styles.kind, { backgroundColor: t.fieldBg, opacity: pressed ? 0.7 : 1 }]}
+          >
+            <Txt size={14} weight={600} color={t.ink}>
+              {KIND_NAME[it.kind]}
+            </Txt>
+          </Pressable>
+        </View>
+      ))}
+    </View>
   );
 }
 
@@ -55,6 +64,9 @@ export function AddBox({
   savedLine,
   onSave,
   input,
+  autoFocus = false,
+  onFocus,
+  onBlur,
 }: {
   text: string;
   onText: (text: string) => void;
@@ -64,6 +76,9 @@ export function AddBox({
   savedLine: string | null;
   onSave: () => void;
   input: RefObject<TextInputInstance | null>;
+  autoFocus?: boolean;
+  onFocus?: () => void;
+  onBlur?: () => void;
 }) {
   const t = useTheme();
   const label = total <= 1 ? 'Save' : ready === total ? `Save all ${total}` : `Save ${ready} of ${total}`;
@@ -87,6 +102,9 @@ export function AddBox({
           placeholderTextColor={t.muted}
           selectionColor={t.accent}
           multiline
+          autoFocus={autoFocus}
+          onFocus={onFocus}
+          onBlur={onBlur}
           style={[styles.input, { color: t.ink, fontFamily: font('body', 500) }]}
         />
         {total === 0 ? (

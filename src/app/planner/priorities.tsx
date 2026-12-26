@@ -10,7 +10,7 @@ import { type PriorityRow, buildPriorities, reorderTask, toggleTaskDone } from '
 import { toISODate } from '../../lib/dates';
 import { font } from '../../ui/fonts';
 import { Icon } from '../../ui/Icon';
-import { Screen, Tick, Tile } from '../../ui/kit';
+import { HOME_BUTTON_SPACE, Screen, Tick, Tile } from '../../ui/kit';
 import { TAG_COLOR } from '../../ui/theme';
 import { useTheme } from '../../ui/ThemeContext';
 import { Txt } from '../../ui/Txt';
@@ -328,7 +328,7 @@ function ShelfButton({ label, count, onPress, on = false, dark = false, dashed =
 }
 
 const styles = StyleSheet.create({
-  title: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
+  title: { flexDirection: 'row', alignItems: 'baseline', gap: 10, paddingRight: HOME_BUTTON_SPACE },
   add: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 18, paddingVertical: 4, paddingRight: 4, paddingLeft: 14 },
   input: { flex: 1, minHeight: 44, fontSize: 15 },
   addBtn: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },

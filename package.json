@@ -4,6 +4,7 @@
   "main": "expo-router/entry",
   "dependencies": {
     "@expo-google-fonts/dm-sans": "^0.4.2",
+    "@expo/ui": "~58.2.1",
     "@react-native-community/datetimepicker": "9.2.1",
     "date-fns": "^4.4.0",
     "expo": "~58.1.5",
@@ -19,8 +20,10 @@
     "expo-notifications": "~58.1.12",
     "expo-router": "~58.1.2",
     "expo-sharing": "~58.0.25",
+    "expo-splash-screen": "~58.0.16",
     "expo-sqlite": "~58.0.20",
     "expo-status-bar": "~58.0.6",
+    "expo-widgets": "~58.0.35",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-native": "0.88.2",
@@ -37,9 +40,11 @@
     "eslint-config-expo": "~58.0.4",
     "jest": "~30.5.2",
     "jest-expo": "~58.0.18",
+    "patch-package": "^8.0.1",
     "typescript": "~6.0.3"
   },
   "scripts": {
+    "postinstall": "patch-package",
     "start": "expo start",
     "android": "expo start --android",
     "ios": "expo start --ios",

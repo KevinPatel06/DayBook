@@ -1,4 +1,6 @@
-import config from './app.config';
+import { readFileSync } from 'node:fs';
+
+import config, { WIDGETS } from './app.config';
 
 const build = (env: Record<string, string | undefined>) => {
   const saved = process.env.BUILD_NUMBER;
@@ -32,4 +34,13 @@ test('the app runs on Expo Router with bundled fonts and the time picker', () =>
   expect(c.scheme).toBe('daybook');
   const names = (c.plugins ?? []).map((p) => (Array.isArray(p) ? p[0] : p));
   expect(names).toEqual(expect.arrayContaining(['expo-router', 'expo-font', '@react-native-community/datetimepicker']));
+});
+
+test('every widget points at the file that makes it, and shares the app group', () => {
+  const [, options] = build({}).plugins!.find((p) => p[0] === 'expo-widgets') as [string, any];
+  expect(options.groupIdentifier).toBe('group.com.kevinpatel.daybook');
+  for (const w of WIDGETS) {
+    const code = readFileSync(w.ios.initialLayout, 'utf8');
+    expect(code).toMatch(new RegExp(`createWidget<\\w+>\\('${w.name}', `));
+  }
 });

@@ -8,7 +8,16 @@ export type BlockId = 'morning' | 'afternoon' | 'evening' | 'winddown';
 export type GoalId = 'gym' | 'trading' | 'cardio';
 export type Tag = 'trading' | 'health' | 'projects' | 'life';
 export type Urgency = 'now' | 'soon' | 'someday';
-export type PlanKind = 'lunch' | 'dinner' | 'hangout' | 'other';
+/** A plan's category id: 'lunch', 'dinner', 'hangout', 'other', or one the owner made. */
+export type PlanKind = string;
+export type CategoryColor = 'amber' | 'green' | 'blue' | 'purple' | 'pink' | 'teal' | 'red';
+export interface PlanCategory {
+  id: PlanKind;
+  name: string;
+  color: CategoryColor;
+  /** How many days before a plan to be reminded, furthest first. 0 is the day itself; empty is never. */
+  remind: number[];
+}
 /** A 9 AM alert on the plan's iPhone event: on its (first) day, the day before, or two days before. */
 export type PlanAlert = 'dayOf' | 'dayBefore' | 'twoDaysBefore';
 
@@ -136,6 +145,13 @@ export interface Settings {
   centralizedCalendarId?: string;
   /** Monday of the newest week already closed into history. */
   lastWeekClosed?: ISODate;
+  /** What a plan can be. 'other' is always there: plans of a deleted category fall back to it. */
+  planCategories: PlanCategory[];
+  /** Reminders from DayBook about coming plans, on top of the alerts on their iPhone events. */
+  planReminders: boolean;
+  planRemindAt: Minutes;
+  /** Days before a birthday from the iPhone calendar, like PlanCategory.remind. */
+  birthdayRemind: number[];
 }
 export interface WeekRecord { weekStart: ISODate; goals: Record<GoalId, { count: number; target: number }> }
 

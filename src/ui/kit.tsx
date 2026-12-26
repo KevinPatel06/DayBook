@@ -66,27 +66,28 @@ export function RoundButton({ icon, label, onPress, disabled = false }: { icon: 
   );
 }
 
-/** The way back to DayBook's home, at the top of the planner's four tabs. */
-function HomeLink() {
+/** Keeps a tab's title clear of the pinned home button. */
+export const HOME_BUTTON_SPACE = 52;
+
+/** The way back to DayBook's home: pinned top right on the planner's four tabs, as it is in Money. */
+function HomeButton() {
   const t = useTheme();
+  const insets = useSafeAreaInsets();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel="DayBook home"
       // Not back(): from Week, that would only return to Today.
       onPress={() => router.dismissTo('/')}
-      hitSlop={{ top: 10, bottom: 8, left: 12, right: 24 }}
-      style={({ pressed }) => [styles.home, { opacity: pressed ? 0.6 : 1 }]}
+      hitSlop={6}
+      style={({ pressed }) => [styles.home, { top: insets.top + 12, backgroundColor: t.card, borderColor: t.dark ? t.line : t.bgLine, opacity: pressed ? 0.7 : 1 }, shadow(t)]}
     >
-      <Icon name="home" size={16} color={t.onBgMuted} strokeWidth={2.2} />
-      <Txt size={13.5} weight={600} color={t.onBgMuted}>
-        DayBook
-      </Txt>
+      <Icon name="home" size={18} color={t.ink} strokeWidth={2.2} />
     </Pressable>
   );
 }
 
-/** A page on the theme background. Scrolls by default and leaves room for the tab bar; tab pages get the way home. */
+/** A page on the theme background. Scrolls by default and leaves room for the tab bar; tab pages get the home button. */
 export function Screen({
   children,
   scroll = true,
@@ -100,18 +101,20 @@ export function Screen({
 }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
-  const pad: ViewStyle = { paddingTop: insets.top + (tabBar ? 8 : 14), paddingHorizontal: 16, paddingBottom: tabBar ? TAB_BAR_SPACE : insets.bottom + 24, gap: 12 };
-  if (!scroll) return (
-    <View style={[{ flex: 1, backgroundColor: t.bg }, pad, contentStyle]}>
-      {tabBar ? <HomeLink /> : null}
-      {children}
-    </View>
-  );
-  return (
+  const pad: ViewStyle = { paddingTop: insets.top + 14, paddingHorizontal: 16, paddingBottom: tabBar ? TAB_BAR_SPACE : insets.bottom + 24, gap: 12 };
+  const page = scroll ? (
     <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={[pad, contentStyle]} keyboardShouldPersistTaps="handled">
-      {tabBar ? <HomeLink /> : null}
       {children}
     </ScrollView>
+  ) : (
+    <View style={[{ flex: 1, backgroundColor: t.bg }, pad, contentStyle]}>{children}</View>
+  );
+  if (!tabBar) return page;
+  return (
+    <View style={{ flex: 1 }}>
+      {page}
+      <HomeButton />
+    </View>
   );
 }
 
@@ -284,7 +287,7 @@ export const styles = StyleSheet.create({
     shadowRadius: 2,
     shadowOffset: { width: 0, height: 1 },
   },
-  home: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 24, alignSelf: 'flex-start', marginBottom: -4 },
+  home: { position: 'absolute', right: 16, width: 40, height: 40, borderRadius: 20, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   back: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: 44, alignSelf: 'flex-start', marginLeft: -6 },
   seg: { flexDirection: 'row', borderRadius: 14, padding: 4 },
   segBtn: { flex: 1, minHeight: 38, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },

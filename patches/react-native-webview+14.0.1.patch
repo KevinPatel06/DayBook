@@ -1,0 +1,61 @@
+diff --git a/node_modules/react-native-webview/apple/RNCWebView.mm b/node_modules/react-native-webview/apple/RNCWebView.mm
+index 2be7877..84a9bd5 100644
+--- a/node_modules/react-native-webview/apple/RNCWebView.mm
++++ b/node_modules/react-native-webview/apple/RNCWebView.mm
+@@ -520,6 +520,12 @@ static inline std::string nullSafeStringWithLength(id value) {
+     [super updateProps:props oldProps:oldProps];
+ }
+ 
++- (void)finalizeUpdates:(RNComponentViewUpdateMask)updateMask
++{
++    [super finalizeUpdates:updateMask];
++    [_view createWebViewIfNeeded];
++}
++
+ - (void)handleCommand:(nonnull const NSString *)commandName args:(nonnull const NSArray *)args {
+     RCTRNCWebViewHandleCommand(self, commandName, args);
+ }
+diff --git a/node_modules/react-native-webview/apple/RNCWebViewImpl.h b/node_modules/react-native-webview/apple/RNCWebViewImpl.h
+index 1f637c1..59c91b3 100644
+--- a/node_modules/react-native-webview/apple/RNCWebViewImpl.h
++++ b/node_modules/react-native-webview/apple/RNCWebViewImpl.h
+@@ -152,6 +152,7 @@ shouldStartLoadForRequest:(NSMutableDictionary<NSString *, id> *)request
+ - (void)clearCache:(BOOL)includeDiskFiles;
+ #ifdef RCT_NEW_ARCH_ENABLED
+ - (void)destroyWebView;
++- (void)createWebViewIfNeeded;
+ #endif
+ #if !TARGET_OS_OSX
+ - (void)addPullToRefreshControl;
+diff --git a/node_modules/react-native-webview/apple/RNCWebViewImpl.m b/node_modules/react-native-webview/apple/RNCWebViewImpl.m
+index 3890426..228a09c 100644
+--- a/node_modules/react-native-webview/apple/RNCWebViewImpl.m
++++ b/node_modules/react-native-webview/apple/RNCWebViewImpl.m
+@@ -512,9 +512,11 @@ RCTAutoInsetsProtocol>
+   return wkWebViewConfig;
+ }
+ 
+-- (void)didMoveToWindow
++// DayBook: the page starts loading as soon as the view is set up, so a preloaded screen is ready
++// before it's shown. Without this it would only start once the screen is on its way in.
++- (void)createWebViewIfNeeded
+ {
+-  if (self.window != nil && _webView == nil) {
++  if (_webView == nil) {
+     WKWebViewConfiguration *wkWebViewConfig = [self setUpWkWebViewConfig];
+     _webView = [[RNCWKWebView alloc] initWithFrame:self.bounds configuration: wkWebViewConfig];
+     [self setBackgroundColor: _savedBackgroundColor];
+@@ -590,6 +592,13 @@ RCTAutoInsetsProtocol>
+     [self setKeyboardDisplayRequiresUserAction: _savedKeyboardDisplayRequiresUserAction];
+     [self visitSource];
+   }
++}
++
++- (void)didMoveToWindow
++{
++  if (self.window != nil) {
++    [self createWebViewIfNeeded];
++  }
+ 
+ #if !TARGET_OS_OSX
+   // Allow this object to recognize gestures

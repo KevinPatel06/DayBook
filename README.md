@@ -5,6 +5,8 @@ One personal iPhone app for everyday life. The home screen is a launcher: pick a
 - **Plan**: routine, week, priorities and notes. Started as Life Centralized.
 - **Money**: a monthly budget. Started as Finance Dashboard; its screens are unchanged.
 
+It also has seven Home Screen and Lock Screen widgets, and reminders you set up in DayBook's settings: expenses daily or weekly, and plans by category, however many days ahead you like.
+
 Everything stays on the phone. Each app backs up to a file from DayBook's settings, and backups from the two original apps restore here.
 
 ## Run it
@@ -22,7 +24,7 @@ npx expo start
 | `npm run check:budget` | Typecheck and test the budget |
 | `npm run budget` | Rebuild the budget screens |
 
-Pushing to `main` builds an unsigned IPA on GitHub and publishes it as a release.
+Pushing to `main` builds an IPA on GitHub and publishes it as a release. Your sideloading app signs it when you install it.
 
 ## How it fits together
 
@@ -31,6 +33,10 @@ Pushing to `main` builds an unsigned IPA on GitHub and publishes it as a release
 | `src/app/index.tsx`, `src/home/` | Home: the app tiles, Add anything, and the rules that sort it |
 | `src/app/planner/` and the sheets beside it | Plan |
 | `src/app/money.tsx`, `src/budget/` | Money's screen, its database, and the bridge to its pages |
+| `src/widgets/` | The widgets: `data.ts` works out what they show, `sync.ts` hands it over, `collect.ts` takes in what was tapped |
+| `src/notify/`, `src/budget/reminders.ts` | Sets the reminders |
+| `src/services.ts` | Keeps reminders and widgets up to date after every change |
+| `patches/` | Small fixes to two packages, applied on install (see below) |
 | `budget/` | The budget itself: `core/` and `shared/` run in the app; `src/` is its pages, built into one HTML file |
 
 The budget's pages ask for data by channel name (`budget/core/apiMap.ts`). The app answers from its own SQLite database, which is how Home can show the gauge and save expenses without opening Money.
@@ -38,6 +44,19 @@ The budget's pages ask for data by channel name (`budget/core/apiMap.ts`). The a
 ## Adding an app
 
 1. Build its screens under `src/app/<name>/`.
-2. Add an entry to `APPS` in `src/home/apps.tsx`: a name, where it opens, a small picture, and when it needs attention.
+2. Add an entry to `APPS` in `src/home/apps.tsx`: a name, where it opens, its colors, a small picture, and what its tile says.
 
 Home shows wide tiles for two apps and switches to a two-across grid from three.
+
+## Widgets
+
+iOS doesn't let a widget take typing, so **Add anything** opens DayBook with the keyboard up. The widget lists what you wrote and hasn't been saved yet, with a Save button, and offers the expenses you log most as one-tap buttons. Taps in a widget are kept there and go into DayBook the next time it opens.
+
+Widgets read what DayBook leaves for them in a shared "app group". Sideloading apps often rename that group; `patches/expo-widgets` finds the new name. If a signing app leaves the group out altogether, DayBook's settings say so under Widgets.
+
+## Patches
+
+- `expo-widgets`: finds the app group's real name after re-signing.
+- `react-native-webview`: starts loading a page before it's on screen, so Money is ready when you tap it.
+
+After updating either package, check whether its patch still applies (`npm ci` says so) and is still needed.

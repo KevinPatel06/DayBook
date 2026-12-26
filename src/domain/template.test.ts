@@ -61,7 +61,7 @@ test('emptyTemplate has 7 days with default blocks and nothing in them', () => {
 
 test('emptyState starts on the light look with the default goal targets', () => {
   const s = emptyState();
-  expect(s.settings).toEqual({ charcoalInDark: false });
+  expect(s.settings.charcoalInDark).toBe(false);
   expect(s.goalTargets).toEqual({ gym: 3, trading: 2, cardio: 3 });
   expect(s.calendar.imported).toBe(false);
   expect(Object.keys(s.tasks)).toHaveLength(0);

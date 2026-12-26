@@ -1,3 +1,4 @@
+import { CATEGORY_COLORS } from '../domain/categories';
 import { emptyState } from '../domain/template';
 import type { Settings } from '../domain/types';
 import { DARK, LIGHT, planTint, resolveTheme } from './theme';
@@ -22,11 +23,19 @@ test('both looks define every token', () => {
   expect(Object.keys(DARK).sort()).toEqual(Object.keys(LIGHT).sort());
 });
 
-test('plan tints group food, hangouts, birthdays and the rest', () => {
-  expect(planTint('lunch', LIGHT)).toBe(LIGHT.tint.food);
-  expect(planTint('dinner', LIGHT)).toBe(LIGHT.tint.food);
-  expect(planTint('hangout', LIGHT)).toBe(LIGHT.tint.hangout);
-  expect(planTint('birthday', LIGHT)).toBe(LIGHT.tint.birthday);
-  expect(planTint('event', LIGHT)).toBe(LIGHT.tint.other);
-  expect(planTint('other', DARK)).toBe(DARK.tint.other);
+test('every category color has its own tint, readable in both looks', () => {
+  const lum = (hex: string) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const contrast = (a: string, b: string) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+  for (const t of [LIGHT, DARK]) {
+    const tints = CATEGORY_COLORS.map((c) => planTint(c, t));
+    expect(new Set(tints).size).toBe(CATEGORY_COLORS.length);
+    for (const tint of tints) {
+      expect(contrast(tint.ink, tint.bg)).toBeGreaterThan(4.5);
+      expect(contrast(tint.dot, t.card)).toBeGreaterThan(3);
+    }
+  }
+  expect(planTint('blue', LIGHT)).toBe(LIGHT.tint.other);
 });

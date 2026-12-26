@@ -1,10 +1,15 @@
 // Settings changes (spec §4 Settings) as pure functions over the state.
 import type { ParseResult } from '../data/backup';
 import { plural } from '../lib/format';
-import type { AppState, GoalId } from './types';
+import type { AppState, GoalId, Settings } from './types';
 
 export function setCharcoalInDark(s: AppState, charcoalInDark: boolean): AppState {
   return { ...s, settings: { ...s.settings, charcoalInDark } };
+}
+
+/** The plan reminder choices on the Notifications page. */
+export function setReminders(s: AppState, patch: Partial<Pick<Settings, 'planReminders' | 'planRemindAt' | 'birthdayRemind'>>): AppState {
+  return { ...s, settings: { ...s.settings, ...patch } };
 }
 
 export const MAX_GOAL_TARGET = 14;

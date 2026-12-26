@@ -1,7 +1,7 @@
 // The budget: its own screens, exactly as they were, shown inside DayBook. Its data lives on the app side (src/budget).
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
-import { router, useNavigation } from 'expo-router';
+import { router, useIsFocused, useNavigation } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Linking, StyleSheet, View } from 'react-native';
@@ -53,12 +53,20 @@ function BudgetPage({ budget }: { budget: OpenBudget }) {
       'app:haptic': (kind: string) => buzz(kind).catch(() => {}),
       'app:theme': (theme: string) => setLook(theme === 'dark' ? 'dark' : 'light'),
       'app:reminders': scheduleReminders,
-      'app:home': () => router.back(),
+      // Not back(): a widget can open Money on top of Plan.
+      'app:home': () => router.dismissTo('/'),
       // Deeper in the budget, a swipe from the edge goes back one budget screen instead.
       'app:swipe-home': (on: boolean) => navigation.setOptions({ gestureEnabled: on }),
     }),
     [budget, navigation],
   );
+
+  const refetch = () => web.current?.injectJavaScript(pageCall('event', 'finance:day-changed'));
+
+  // Home gets this page ready before it's opened. If the budget changes meanwhile (an expense from Add
+  // anything), have it fetch again; once it's on screen it makes the changes itself.
+  const focused = useIsFocused();
+  useEffect(() => (focused ? undefined : budget.subscribe(refetch)), [focused, budget]);
 
   // iOS keeps a sleeping app for days: on a new day, have the screens fetch again.
   useEffect(() => {
@@ -67,14 +75,14 @@ function BudgetPage({ budget }: { budget: OpenBudget }) {
       const today = toISODate(new Date());
       if (s !== 'active' || today === day) return;
       day = today;
-      web.current?.injectJavaScript(pageCall('event', 'finance:day-changed'));
+      refetch();
     });
     return () => sub.remove();
   }, []);
 
   return (
     <View style={{ flex: 1, backgroundColor: PAGE[look] }}>
-      <StatusBar style={look === 'dark' ? 'light' : 'dark'} />
+      {focused ? <StatusBar style={look === 'dark' ? 'light' : 'dark'} /> : null}
       <WebView<object>
         ref={web}
         source={page}

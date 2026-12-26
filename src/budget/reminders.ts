@@ -3,53 +3,71 @@ import * as Notifications from 'expo-notifications';
 
 import { buildNotes, todayStr } from '../../budget/core/notifications';
 import * as repo from '../../budget/core/repo';
+import { toISODate } from '../lib/dates';
+import { canNotify } from '../notify/permission';
+import { type LogTrigger, logTriggers } from './logReminder';
 
 const { SchedulableTriggerInputTypes: Trigger } = Notifications;
-const DAILY = 'budget-daily-log';
+const LOG = 'budget-daily-log';
 const MONTH = 'budget-new-month';
 const WEEK = 'budget-weekly-report';
+const OURS = [LOG, MONTH, WEEK];
 
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false }),
-});
+/** iOS counts weekdays from Sunday = 1; DayBook from Monday = 0. */
+const iosWeekday = (weekday: number) => ((weekday + 1) % 7) + 1;
 
-async function allowed(): Promise<boolean> {
-  const now = await Notifications.getPermissionsAsync();
-  if (now.granted) return true;
-  return now.canAskAgain ? (await Notifications.requestPermissionsAsync()).granted : false;
+function phoneTrigger(t: LogTrigger): Notifications.NotificationTriggerInput {
+  if (t.kind === 'once') return { type: Trigger.DATE, date: t.at };
+  if (t.kind === 'weekly') return { type: Trigger.WEEKLY, weekday: iosWeekday(t.weekday), hour: t.hour, minute: t.minute };
+  return { type: Trigger.DAILY, hour: t.hour, minute: t.minute };
 }
 
-/** The repeating reminders, set ahead of time so they arrive with the app closed. */
-export async function scheduleReminders(): Promise<void> {
+function wanted(now: Date): Notifications.NotificationRequestInput[] {
   const s = repo.getSettings();
-  await Promise.all([DAILY, MONTH, WEEK].map((id) => Notifications.cancelScheduledNotificationAsync(id)));
-  // Before the budget is set up there is nothing to remind about, so don't ask for permission yet.
-  if (!s.onboarded || !s.notify_enabled || !(s.notify_daily_log || s.notify_new_month || s.notify_weekly_report)) return;
-  if (!(await allowed())) return;
+  // Before the budget is set up there is nothing to remind about.
+  if (!s.onboarded || !s.notify_enabled) return [];
+  const weekly = s.notify_log_every === 'weekly';
+  const logs = logTriggers(s, repo.loggedOn(toISODate(now)), now).map((t, i) => ({
+    identifier: i === 0 ? LOG : `${LOG}:${i}`,
+    content: {
+      title: weekly ? "Time to log this week's expenses 🌙" : "Don't forget to log today's expenses 🌙",
+      body: 'Type what you spent, like "coffee 5, lunch 12".',
+      data: { href: '/add' },
+    },
+    trigger: phoneTrigger(t),
+  }));
+  const month = {
+    identifier: MONTH,
+    content: { title: 'New month, new budget 🗓️', body: "Review last month's plan and confirm this month's budget.", data: { href: '/money' } },
+    trigger: { type: Trigger.MONTHLY, day: 1, hour: 9, minute: 0 } as const,
+  };
+  const report = {
+    identifier: WEEK,
+    content: { title: 'Your weekly report is ready 🗞️', body: 'See where your money went last week.', data: { href: '/money' } },
+    trigger: { type: Trigger.WEEKLY, weekday: iosWeekday(0), hour: 9, minute: 0 } as const,
+  };
+  return [...logs, ...(s.notify_new_month ? [month] : []), ...(s.notify_weekly_report ? [report] : [])];
+}
 
-  const [hour, minute] = s.notify_daily_time.split(':').map(Number);
-  if (s.notify_daily_log) {
-    await Notifications.scheduleNotificationAsync({
-      identifier: DAILY,
-      content: { title: "Don't forget to log today's expenses 🌙", body: 'Type what you spent, like "coffee 5, lunch 12".' },
-      trigger: { type: Trigger.DAILY, hour, minute },
-    });
-  }
-  if (s.notify_new_month) {
-    await Notifications.scheduleNotificationAsync({
-      identifier: MONTH,
-      content: { title: 'New month, new budget 🗓️', body: "Review last month's plan and confirm this month's budget." },
-      trigger: { type: Trigger.MONTHLY, day: 1, hour: 9, minute: 0 },
-    });
-  }
-  if (s.notify_weekly_report) {
-    await Notifications.scheduleNotificationAsync({
-      identifier: WEEK,
-      content: { title: 'Your weekly report is ready 🗞️', body: 'See where your money went last week.' },
-      // Sunday = 1, Monday = 2.
-      trigger: { type: Trigger.WEEKLY, weekday: 2, hour: 9, minute: 0 },
-    });
-  }
+let last = '';
+let queue: Promise<void> = Promise.resolve();
+
+/** The budget's waiting reminders, set ahead of time so they arrive with the app closed. No change, no work. */
+export function scheduleReminders(): Promise<void> {
+  queue = queue.catch(() => {}).then(schedule);
+  return queue;
+}
+
+async function schedule(): Promise<void> {
+  const list = wanted(new Date());
+  const key = JSON.stringify(list);
+  if (key === last) return;
+  if (list.length && !(await canNotify())) return;
+  const waiting = await Notifications.getAllScheduledNotificationsAsync();
+  const old = waiting.filter((n) => OURS.some((id) => n.identifier === id || n.identifier.startsWith(`${id}:`)));
+  await Promise.all(old.map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)));
+  for (const n of list) await Notifications.scheduleNotificationAsync(n);
+  last = key;
 }
 
 let running: Promise<void> | null = null;
@@ -67,13 +85,13 @@ async function check(): Promise<void> {
   if (!s.onboarded || !s.notify_enabled) return;
   const today = todayStr();
   if (repo.getMeta('last_notified_date') === today) return;
-  if (!(await allowed())) return;
+  if (!(await canNotify())) return;
   const notes = buildNotes();
   // Stamp the day even with nothing to say, so this runs once daily.
   repo.setMeta('last_notified_date', today);
   for (const [i, n] of notes.entries()) {
     await Notifications.scheduleNotificationAsync({
-      content: { title: n.title, body: n.body },
+      content: { title: n.title, body: n.body, data: { href: '/money' } },
       trigger: { type: Trigger.DATE, date: new Date(Date.now() + 2000 + i * 500) },
     });
   }

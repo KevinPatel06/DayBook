@@ -1,7 +1,7 @@
 // Week tab pieces (Bento): the goals tile, one row per day, plan chips, and the month grid (plans, no routine).
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import type { DayStatus, MonthDay, MonthView, WeekCard, WeekDay, WeekGoal, WeekRow } from '../domain/week';
+import type { DayStatus, MonthDay, MonthKey, MonthView, WeekCard, WeekDay, WeekGoal, WeekRow } from '../domain/week';
 import { weekdayShort } from '../lib/format';
 import { Icon, type IconName } from './Icon';
 import { Tile } from './kit';
@@ -51,7 +51,7 @@ export function GoalsTile({ goals, summary }: { goals: WeekGoal[]; summary: stri
 /** A colored chip for a plan: "7:45 PM · Haircut", or just the title for all-day ones. */
 export function PlanChip({ card }: { card: WeekCard }) {
   const t = useTheme();
-  const tint = planTint(card.kind, t);
+  const tint = planTint(card.color, t);
   const text = card.time === 'All day' ? card.title : `${card.time} · ${card.title}`;
   return (
     <View style={[styles.chip, { backgroundColor: tint.bg }]}>
@@ -185,7 +185,7 @@ function sourceLine(card: WeekCard): string {
 /** A plan in the day sheet or under the month: a colored bar, title and time. */
 export function PlanLine({ card, onPress, first, hint }: { card: WeekCard; onPress?: () => void; first: boolean; hint?: string }) {
   const t = useTheme();
-  const tint = planTint(card.kind, t);
+  const tint = planTint(card.color, t);
   return (
     <Pressable
       disabled={!onPress}
@@ -212,9 +212,10 @@ export function PlanLine({ card, onPress, first, hint }: { card: WeekCard; onPre
 
 const MAX_DOTS = 3;
 
-/** The month of hangouts, birthdays and other plans. Days with one get a soft fill and a dot each; the rest are just the number. */
+/** The month's plans and birthdays. Days with one get a soft fill and a dot each; the rest are just the number. */
 export function MonthGrid({ month, selected, onSelect }: { month: MonthView; selected: string; onSelect: (d: MonthDay) => void }) {
   const t = useTheme();
+  const key = new Map(month.legend.map((l) => [l.kind, l]));
   return (
     <Tile style={{ paddingHorizontal: 8, paddingTop: 12, paddingBottom: 8 }}>
       <View style={styles.weekHead}>
@@ -237,7 +238,7 @@ export function MonthGrid({ month, selected, onSelect }: { month: MonthView; sel
                   key={d.date}
                   accessibilityRole="button"
                   accessibilityState={{ selected: isSel }}
-                  accessibilityLabel={`${d.date}, ${busy ? d.kinds.map((k) => (k === 'birthday' ? 'birthday' : k === 'hangout' ? 'hangout' : 'other plan')).join(', ') : 'nothing'}`}
+                  accessibilityLabel={`${d.date}, ${busy ? d.kinds.map((k) => key.get(k)?.label ?? 'plan').join(', ') : 'nothing'}`}
                   onPress={() => onSelect(d)}
                   style={[styles.cell, { backgroundColor: bg }, isSel && !d.isToday && { borderWidth: 2, borderColor: t.ink }]}
                 >
@@ -246,7 +247,7 @@ export function MonthGrid({ month, selected, onSelect }: { month: MonthView; sel
                   </Txt>
                   <View style={styles.dots}>
                     {d.kinds.slice(0, MAX_DOTS).map((k, i) => (
-                      <View key={i} style={[styles.dot, { backgroundColor: d.isToday ? t.ringInk : planTint(k, t).dot, opacity: d.inMonth ? 1 : 0.5 }]} />
+                      <View key={i} style={[styles.dot, { backgroundColor: d.isToday ? t.ringInk : planTint(key.get(k)?.color ?? 'blue', t).dot, opacity: d.inMonth ? 1 : 0.5 }]} />
                     ))}
                   </View>
                 </Pressable>
@@ -259,18 +260,13 @@ export function MonthGrid({ month, selected, onSelect }: { month: MonthView; sel
   );
 }
 
-export function MonthLegend() {
+export function MonthLegend({ items }: { items: MonthKey[] }) {
   const t = useTheme();
-  const items: [string, string][] = [
-    ['Hangouts', t.tint.hangout.dot],
-    ['Birthdays', t.tint.birthday.dot],
-    ['Other', t.tint.other.dot],
-  ];
   return (
     <View style={styles.legend}>
-      {items.map(([label, color]) => (
-        <View key={label} style={styles.legendItem}>
-          <View style={[styles.dot, { width: 8, height: 8, backgroundColor: color }]} />
+      {items.map(({ kind, label, color }) => (
+        <View key={kind} style={styles.legendItem}>
+          <View style={[styles.dot, { width: 8, height: 8, backgroundColor: planTint(color, t).dot }]} />
           <Txt size={12} color={t.muted}>
             {label}
           </Txt>

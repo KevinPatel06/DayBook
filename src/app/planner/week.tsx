@@ -8,7 +8,7 @@ import { MAX_WEEK_OFFSET, buildMonth, buildWeek, dayCards } from '../../domain/w
 import { toISODate } from '../../lib/dates';
 import { shortDate, weekdayShort } from '../../lib/format';
 import { Icon } from '../../ui/Icon';
-import { RoundButton, Screen, Segmented, Tile } from '../../ui/kit';
+import { HOME_BUTTON_SPACE, RoundButton, Screen, Segmented, Tile } from '../../ui/kit';
 import { useTheme } from '../../ui/ThemeContext';
 import { Txt } from '../../ui/Txt';
 import { MOVE_HINT, useMoveStandingPlan } from '../../ui/useMoveStandingPlan';
@@ -22,9 +22,24 @@ export default function WeekScreen() {
   return mode === 'week' ? <WeekList mode={mode} setMode={setMode} /> : <MonthPlans mode={mode} setMode={setMode} />;
 }
 
-function Header({ title, sub, onBack, onNext, backOff, nextOff, onToday }: {
-  title: string;
-  sub: string;
+function Header({ title, sub }: { title: string; sub: string }) {
+  const t = useTheme();
+  return (
+    <View style={{ paddingRight: HOME_BUTTON_SPACE }}>
+      <Txt kind="display" weight={700} size={28} accessibilityRole="header" style={{ letterSpacing: -0.5 }}>
+        {title}
+      </Txt>
+      <Txt size={14} color={t.onBgMuted}>
+        {sub}
+      </Txt>
+    </View>
+  );
+}
+
+/** Week or Month, and the arrows that move through them. */
+function Switcher({ mode, setMode, onBack, onNext, backOff, nextOff, onToday }: {
+  mode: Mode;
+  setMode: (m: Mode) => void;
   onBack: () => void;
   onNext: () => void;
   backOff: boolean;
@@ -33,14 +48,9 @@ function Header({ title, sub, onBack, onNext, backOff, nextOff, onToday }: {
 }) {
   const t = useTheme();
   return (
-    <View style={styles.header}>
+    <View style={styles.switcher}>
       <View style={{ flex: 1 }}>
-        <Txt kind="display" weight={700} size={28} accessibilityRole="header" style={{ letterSpacing: -0.5 }}>
-          {title}
-        </Txt>
-        <Txt size={14} color={t.onBgMuted}>
-          {sub}
-        </Txt>
+        <Segmented options={MODES} value={mode} onChange={setMode} />
       </View>
       {onToday ? (
         <Pressable accessibilityRole="button" onPress={onToday} style={[styles.todayBtn, { backgroundColor: t.fabBg }]}>
@@ -68,16 +78,16 @@ function WeekList({ mode, setMode }: { mode: Mode; setMode: (m: Mode) => void })
 
   return (
     <Screen>
-      <Header
-        title={v.title}
-        sub={v.range}
+      <Header title={v.title} sub={v.range} />
+      <Switcher
+        mode={mode}
+        setMode={setMode}
         onBack={() => setOffset(v.offset - 1)}
         onNext={() => setOffset(v.offset + 1)}
         backOff={v.offset <= v.minOffset}
         nextOff={v.offset >= MAX_WEEK_OFFSET}
         {...(v.offset !== 0 ? { onToday: () => setOffset(0) } : {})}
       />
-      <Segmented options={MODES} value={mode} onChange={setMode} />
       <GoalsTile goals={v.goals} summary={v.summary} />
       <Tile style={{ paddingVertical: 4 }}>
         {v.days.map((d, i) => (
@@ -115,18 +125,18 @@ function MonthPlans({ mode, setMode }: { mode: Mode; setMode: (m: Mode) => void 
 
   return (
     <Screen>
-      <Header
-        title={m.title}
-        sub={`${m.year} · plans and birthdays`}
+      <Header title={m.title} sub={`${m.year} · plans and birthdays`} />
+      <Switcher
+        mode={mode}
+        setMode={setMode}
         onBack={() => goMonth(m.offset - 1)}
         onNext={() => goMonth(m.offset + 1)}
         backOff={m.offset <= m.minOffset}
         nextOff={m.offset >= m.maxOffset}
         {...(m.offset !== 0 ? { onToday: () => goMonth(0) } : {})}
       />
-      <Segmented options={MODES} value={mode} onChange={setMode} />
       <MonthGrid month={m} selected={selected} onSelect={(d) => setSelected(d.date)} />
-      <MonthLegend />
+      <MonthLegend items={m.legend} />
 
       <Tile style={{ paddingTop: 12, paddingBottom: 4 }}>
         <View style={styles.selHead}>
@@ -201,7 +211,7 @@ function MonthPlans({ mode, setMode }: { mode: Mode; setMode: (m: Mode) => void 
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  switcher: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   todayBtn: { minHeight: 36, paddingHorizontal: 12, borderRadius: 99, justifyContent: 'center', marginRight: 2 },
   selHead: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40 },
   smallBtn: { minHeight: 44, paddingHorizontal: 8, justifyContent: 'center' },

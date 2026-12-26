@@ -1,16 +1,16 @@
 // Plans made in the app (spec §3.5): quick picks, the 8-week window, add, edit, delete.
 import { addDays, weekStartOf } from '../lib/dates';
 import { newId } from '../lib/id';
+import { OTHER, pickable } from './categories';
 import { dayRecordFor, planEnd } from './day';
-import type { AppState, ISODate, Plan, PlanAlert, PlanKind, PlanMove, When } from './types';
+import type { AppState, ISODate, Plan, PlanAlert, PlanCategory, PlanKind, PlanMove, When } from './types';
 
-export interface QuickPick { title: string; kind: PlanKind; when: When }
-
-export const QUICK_PICKS: QuickPick[] = [
-  { title: 'Lunch', kind: 'lunch', when: { kind: 'block', block: 'afternoon' } },
-  { title: 'Dinner', kind: 'dinner', when: { kind: 'block', block: 'evening' } },
-  { title: 'Hangout', kind: 'hangout', when: { kind: 'block', block: 'evening' } },
-];
+/** The time a category usually happens, filled in when it's picked. The owner's own categories have none. */
+const USUAL_WHEN: Record<PlanKind, When | undefined> = {
+  lunch: { kind: 'block', block: 'afternoon' },
+  dinner: { kind: 'block', block: 'evening' },
+  hangout: { kind: 'block', block: 'evening' },
+};
 
 /** The alert choices on the plan sheet, all at 9 AM. */
 export const PLAN_ALERTS: { id: PlanAlert | null; label: string }[] = [
@@ -41,7 +41,7 @@ export interface PlanDraft {
 
 /** New plans get a 9 AM alert on the day. */
 export function newDraft(date: ISODate, title = ''): PlanDraft {
-  return { title, kind: 'other', date, endDate: date, when: null, note: '', addToCalendar: true, alert: 'dayOf' };
+  return { title, kind: OTHER, date, endDate: date, when: null, note: '', addToCalendar: true, alert: 'dayOf' };
 }
 
 export function draftFromPlan(p: Plan): PlanDraft {
@@ -61,14 +61,14 @@ export function draftFromPlan(p: Plan): PlanDraft {
 const sameWhen = (a: When | null, b: When) => !!a && JSON.stringify(a) === JSON.stringify(b);
 
 /**
- * Lunch, Dinner or Hangout. The name stays as typed. Tapping the selected one again clears it (an "other" plan).
- * The kind's usual time is filled in when no time was picked yet, or when the time was the last kind's default.
+ * Picks a category. The name stays as typed. Tapping the selected one again clears it (an "other" plan).
+ * The category's usual time is filled in when no time was picked yet, or when the time was the last one's default.
  */
-export function pickKind(d: PlanDraft, pick: QuickPick): PlanDraft {
-  if (d.kind === pick.kind) return { ...d, kind: 'other' };
-  const prev = QUICK_PICKS.find((p) => p.kind === d.kind);
-  const keepTime = d.when !== null && !(prev && sameWhen(d.when, prev.when));
-  return { ...d, kind: pick.kind, when: keepTime ? d.when : pick.when };
+export function pickKind(d: PlanDraft, kind: PlanKind): PlanDraft {
+  if (d.kind === kind) return { ...d, kind: OTHER };
+  const prev = USUAL_WHEN[d.kind];
+  const keepTime = d.when !== null && !(prev && sameWhen(d.when, prev));
+  return { ...d, kind, when: keepTime ? d.when : (USUAL_WHEN[kind] ?? d.when) };
 }
 
 /** The name doesn't change the kind. */
@@ -76,9 +76,9 @@ export function typeTitle(d: PlanDraft, text: string): PlanDraft {
   return { ...d, title: text };
 }
 
-/** What a plan is saved as: its name, or "Dinner" when only the kind was picked. */
-export function draftTitle(d: PlanDraft): string {
-  return d.title.trim() || (QUICK_PICKS.find((p) => p.kind === d.kind)?.title ?? '');
+/** What a plan is saved as: its name, or "Dinner" when only the category was picked. */
+export function draftTitle(d: PlanDraft, categories: PlanCategory[]): string {
+  return d.title.trim() || (pickable(categories).find((c) => c.id === d.kind)?.name ?? '');
 }
 
 /**
@@ -95,8 +95,8 @@ export function planWindow(today: ISODate): { first: ISODate; last: ISODate } {
   return { first, last: addDays(first, PLAN_WINDOW_DAYS - 1) };
 }
 
-export function canSavePlan(d: PlanDraft, today: ISODate): boolean {
-  if (!draftTitle(d) || !d.when) return false;
+export function canSavePlan(d: PlanDraft, today: ISODate, categories: PlanCategory[]): boolean {
+  if (!draftTitle(d, categories) || !d.when) return false;
   // A long plan can end in the morning of its last day, before the time it started on the first.
   if (d.when.kind === 'range' && d.when.end <= d.when.start && d.endDate === d.date) return false;
   const { first, last } = planWindow(today);
@@ -112,7 +112,7 @@ export function savePlan(s: AppState, d: PlanDraft, now: Date, id?: string): { s
   const noteChanged = d.note.trim() !== '' && d.note !== (existing?.note ?? '');
   const plan: Plan = {
     id: planId,
-    title: draftTitle(d),
+    title: draftTitle(d, s.settings.planCategories),
     date: d.date,
     ...(d.endDate > d.date ? { endDate: d.endDate } : {}),
     when: d.when,

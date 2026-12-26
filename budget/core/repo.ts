@@ -195,6 +195,9 @@ export function getSettings(): AppSettings {
     notify_daily_time: /^\d{2}:\d{2}$/.test(map.notify_daily_time ?? '')
       ? map.notify_daily_time
       : '19:00',
+    notify_log_every: map.notify_log_every === 'weekly' ? 'weekly' : 'daily',
+    notify_log_weekday: /^[0-6]$/.test(map.notify_log_weekday ?? '') ? Number(map.notify_log_weekday) : 6,
+    notify_log_skip: map.notify_log_skip !== 'false',
     notify_new_month: map.notify_new_month !== 'false',
     notify_weekly_report: map.notify_weekly_report !== 'false',
     contributions_hidden: map.contributions_hidden === 'true',
@@ -1264,6 +1267,11 @@ export function listExpenses(): Expense[] {
   return getDb()
     .prepare('SELECT * FROM expenses ORDER BY date DESC, id DESC')
     .all() as Expense[];
+}
+
+/** Whether the owner has put in an expense for that day. Ones the app adds by itself (recurring) don't count. */
+export function loggedOn(date: string): boolean {
+  return !!getDb().prepare('SELECT 1 AS one FROM expenses WHERE date = ? AND recurring_id IS NULL LIMIT 1').get(date);
 }
 
 // Charging an expense to a credit card raises that card's balance; un-linking

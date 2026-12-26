@@ -1,3 +1,4 @@
+import { emptyState } from '../domain/template';
 import { type AddContext, type AddItem, nextKind, parseItem, splitText } from './parse';
 
 // A Friday.
@@ -7,6 +8,7 @@ const ctx: AddContext = {
   budgetOpen: true,
   categories: [{ id: 1, name: 'Dining' }, { id: 2, name: 'Gas' }, { id: 3, name: 'Groceries' }],
   history: [],
+  planCategories: emptyState().settings.planCategories,
 };
 const item = (raw: string, over: Partial<AddContext> = {}) => parseItem(raw, { ...ctx, ...over });
 const brief = (i: AddItem) => [i.kind, i.title, i.detail];
@@ -79,4 +81,19 @@ test('odd text never throws and always has a title', () => {
     expect(i.title.length).toBeGreaterThan(0);
     expect(i.detail.length).toBeGreaterThan(0);
   }
+});
+
+test("a plan takes the owner's category when it's named, and the longest name wins", () => {
+  const own = (id: string, name: string) => ({ id, name, color: 'teal' as const, remind: [] });
+  const planCategories = [own('c1', 'Game'), own('c2', 'Game night'), own('c3', 'Climbing'), ...ctx.planCategories];
+  const kind = (raw: string) => item(raw, { planCategories }).plan.kind;
+  expect(kind('climbing thu 7')).toBe('c3');
+  expect(kind('game night sat 8')).toBe('c2');
+  expect(kind('gameplay sat 8')).toBe('other');
+  expect(kind('dinner with Sam fri 7')).toBe('dinner');
+});
+
+test('the usual words need their category: without Hangout, a movie is just a plan', () => {
+  expect(item('movie sat 8').plan.kind).toBe('hangout');
+  expect(item('movie sat 8', { planCategories: ctx.planCategories.filter((c) => c.id !== 'hangout') }).plan.kind).toBe('other');
 });

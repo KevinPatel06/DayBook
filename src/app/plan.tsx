@@ -1,15 +1,15 @@
 // Add a plan / edit a plan (spec §4 Add a plan). Opens as a sheet.
 import DateTimePicker from '@react-native-community/datetimepicker';
-import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { pushPlan, removePlanEvent } from '../data/calendarSync';
 import { useAppState, useStore } from '../data/StoreContext';
+import { OTHER, categoryOf, pickable, remindLabel } from '../domain/categories';
 import {
   PLAN_ALERTS,
-  QUICK_PICKS,
   type PlanDraft,
   canSavePlan,
   deletePlan,
@@ -42,6 +42,7 @@ export default function PlanSheet() {
   const today = toISODate(new Date());
   const editing = params.id ? s.plans[params.id] : undefined;
   const window = planWindow(today);
+  const categories = s.settings.planCategories;
 
   const [draft, setDraft] = useState<PlanDraft>(() => {
     if (editing) return draftFromPlan(editing);
@@ -51,6 +52,21 @@ export default function PlanSheet() {
   const [offset, setOffset] = useState(() => Math.max(0, Math.floor(daysBetween(window.first, weekStartOf(draft.date)) / 7)));
   const [panelOpen, setPanelOpen] = useState(draft.when !== null && draft.when.kind !== 'block');
 
+  // Back from making a category: the plan gets it right away.
+  const before = useRef<string[] | null>(null);
+  const newCategory = () => {
+    before.current = categories.map((c) => c.id);
+    router.push('/category/new');
+  };
+  useFocusEffect(
+    useCallback(() => {
+      const made = before.current ? categories.find((c) => !before.current?.includes(c.id)) : undefined;
+      if (made) setDraft((d) => pickKind(d, made.id));
+      if (made) before.current = null;
+    }, [categories]),
+  );
+
+  const category = categoryOf(categories, draft.kind);
   const weekStart = addDays(window.first, offset * 7);
   const days = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)), [weekStart]);
   const multiDay = draft.endDate > draft.date;
@@ -108,18 +124,35 @@ export default function PlanSheet() {
 
       <View style={styles.fld}>
         <Label>What&apos;s the plan?</Label>
-        <View style={styles.three}>
-          {QUICK_PICKS.map((p) => (
-            <PillButton key={p.kind} label={p.title} selected={draft.kind === p.kind} onPress={() => setDraft((d) => pickKind(d, p))} style={{ flex: 1 }} />
+        <View style={styles.wrap}>
+          {pickable(categories).map((c) => (
+            <PillButton key={c.id} label={c.name} selected={draft.kind === c.id} onPress={() => setDraft((d) => pickKind(d, c.id))} style={styles.kind} />
           ))}
+          <PillButton icon="plus" label="New" accessibilityLabel="New category" onPress={newCategory} style={styles.kind} />
         </View>
         <Field
           value={draft.title}
           onChangeText={(text) => setDraft((d) => typeTitle(d, text))}
-          placeholder={draft.kind === 'other' ? 'Name it: who or what' : 'Name it: who or what (optional)'}
+          placeholder={category.id === OTHER ? 'Name it: who or what' : 'Name it: who or what (optional)'}
           returnKeyType="done"
           accessibilityLabel="Plan name"
         />
+        {s.settings.planReminders ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Reminder for ${category.name}: ${remindLabel(category.remind)}. Change it.`}
+            onPress={() => router.push({ pathname: '/category/[id]', params: { id: category.id } })}
+            hitSlop={8}
+            style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+          >
+            <Txt size={13} color={t.muted}>
+              {category.name}: {remindLabel(category.remind).toLowerCase()} ·{' '}
+              <Txt size={13} weight={600} color={t.accentText}>
+                Change
+              </Txt>
+            </Txt>
+          </Pressable>
+        ) : null}
       </View>
 
       <View style={styles.fld}>
@@ -248,7 +281,7 @@ export default function PlanSheet() {
         <Field value={draft.note} onChangeText={(note) => update({ note })} placeholder="Bring snacks, who's coming…" multiline accessibilityLabel="Note" />
       </View>
 
-      <PrimaryButton label={editing ? 'Save' : 'Add plan'} onPress={save} disabled={!canSavePlan(draft, today)} />
+      <PrimaryButton label={editing ? 'Save' : 'Add plan'} onPress={save} disabled={!canSavePlan(draft, today, categories)} />
       {editing ? (
         <Pressable accessibilityRole="button" onPress={remove} style={styles.delete}>
           <Txt size={15} weight={600} color={t.cat.love}>
@@ -300,6 +333,8 @@ const styles = StyleSheet.create({
   sheet: { paddingHorizontal: 18, paddingTop: 22, gap: 16 },
   fld: { gap: 8 },
   three: { flexDirection: 'row', gap: 8 },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  kind: { flexBasis: '30%', flexGrow: 1, minWidth: 96 },
   grid2: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   half: { flexBasis: '47%', flexGrow: 1 },
   miniNav: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

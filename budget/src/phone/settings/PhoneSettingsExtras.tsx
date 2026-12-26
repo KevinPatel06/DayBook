@@ -112,8 +112,12 @@ export default function PhoneSettingsExtras() {
         <h2 className="font-semibold mb-1">Budget reminders</h2>
         <p className="text-sm text-content-muted mb-2">These arrive even when the app is closed.</p>
         <Toggle
-          label="Daily log reminder"
-          description="A nudge to log the day's spending."
+          label={s.notify_log_every === 'weekly' ? 'Weekly log reminder' : 'Daily log reminder'}
+          description={
+            s.notify_log_every === 'weekly'
+              ? `A nudge every ${WEEKDAYS[s.notify_log_weekday]}. Change the day in DayBook's settings.`
+              : "A nudge to log the day's spending."
+          }
           checked={s.notify_daily_log}
           onChange={(v) => update({ notify_daily_log: v })}
         >
@@ -142,6 +146,8 @@ export default function PhoneSettingsExtras() {
     </>
   );
 }
+
+const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
 function Toggle({
   label,

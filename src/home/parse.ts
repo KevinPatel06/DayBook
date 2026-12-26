@@ -1,7 +1,8 @@
 // "Add anything": sorts what was typed into expenses, plans, tasks and notes. Rules only, so it works offline.
 import { type QuickAddContext, parseQuickAddItem } from '../../budget/shared/quickAdd';
+import { OTHER } from '../domain/categories';
 import { newDraft, planWindow, type PlanDraft } from '../domain/plans';
-import type { BlockId, ISODate, Minutes, PlanKind, When } from '../domain/types';
+import type { BlockId, ISODate, Minutes, PlanCategory, PlanKind, When } from '../domain/types';
 import { addDays, fromISODate, toISODate, weekdayOf } from '../lib/dates';
 import { shortDate, weekdayShort, whenLabel } from '../lib/format';
 
@@ -133,8 +134,20 @@ function findWhen(raw: string, today: ISODate): Found {
   return { rest, day, word, time };
 }
 
-const planKind = (text: string): PlanKind =>
-  /\b(lunch|brunch)\b/i.test(text) ? 'lunch' : /\b(dinner|supper)\b/i.test(text) ? 'dinner' : /\b(hang ?out|movies?|party|drinks|coffee with|game night)\b/i.test(text) ? 'hangout' : 'other';
+const KIND_WORDS: [PlanKind, RegExp][] = [
+  ['lunch', /\b(lunch|brunch)\b/i],
+  ['dinner', /\b(dinner|supper)\b/i],
+  ['hangout', /\b(hang ?out|movies?|party|drinks|coffee with|game night)\b/i],
+];
+
+/** A category named in the text ("climbing Thu 7"), or one of the usual words for the built-in ones. */
+function planKind(text: string, categories: PlanCategory[]): PlanKind {
+  const lower = ` ${text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ')} `;
+  const named = categories.filter((c) => c.id !== OTHER && lower.includes(` ${c.name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `));
+  // The longest name wins: "Game night" over "Game".
+  if (named.length) return named.sort((a, b) => b.name.length - a.name.length)[0].id;
+  return KIND_WORDS.find(([id, words]) => words.test(text) && categories.some((c) => c.id === id))?.[0] ?? OTHER;
+}
 
 const usualBlock = (text: string): BlockId => (MORNING.test(text) ? 'morning' : /\b(lunch|afternoon)\b/i.test(text) ? 'afternoon' : 'evening');
 
@@ -165,6 +178,7 @@ const dayText = (d: ISODate, today: ISODate) =>
 export interface AddContext extends QuickAddContext {
   /** False when the budget couldn't be opened: expenses can't be saved then. */
   budgetOpen: boolean;
+  planCategories: PlanCategory[];
 }
 
 /** `pick` is the kind the owner chose for this item, if they changed it. */
@@ -181,7 +195,7 @@ export function parseItem(raw: string, ctx: AddContext, pick?: AddKind): AddItem
 
   const title = tidy(found.rest, raw);
   const when: When = found.time !== null ? { kind: 'at', time: found.time } : { kind: 'block', block: usualBlock(raw) };
-  const plan: PlanDraft = { ...newDraft(found.day ?? ctx.today, title), kind: planKind(raw), when };
+  const plan: PlanDraft = { ...newDraft(found.day ?? ctx.today, title), kind: planKind(raw, ctx.planCategories), when };
   const expense = { description: spent.description, amount: spent.amount, date: spent.date, category_id: spent.category_id };
   const base = { raw, kind, expense, plan, due: found.day, problem: null };
 

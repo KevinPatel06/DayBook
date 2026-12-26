@@ -14,19 +14,22 @@ import {
   weekdayShort,
   whenLabel,
 } from '../lib/format';
+import { OTHER, categoryOf } from './categories';
 import { type CheckinStatus, checkinStatus } from './checkin';
 import { type DayEntry, assembleDay, dayRecordFor, isBirthday, isBirthdayTitle, isTickable, planTimeLabel } from './day';
 import { goalCounts } from './lifecycle';
 import { canTick } from './ticks';
-import type { AppState, DayRecord, EventSnapshot, GoalId, ISODate, PlanKind } from './types';
+import type { AppState, CategoryColor, DayRecord, EventSnapshot, GoalId, ISODate, PlanKind } from './types';
 
 export interface WeekRow { key: string; title: string; subtitle?: string; done: boolean; tickable: boolean }
-export type CardKind = PlanKind | 'event' | 'birthday';
+/** A plan's category id, or 'event' / 'birthday' for what comes from the iPhone calendar. */
+export type CardKind = PlanKind;
 export interface WeekCard {
   key: string;
   time: string;
   title: string;
   kind: CardKind;
+  color: CategoryColor;
   source: 'plan' | 'iphone' | 'routine';
   planId?: string;
   eventKey?: string;
@@ -87,25 +90,34 @@ export function minWeekOffset(s: AppState, today: ISODate): number {
   return -Math.round(daysBetween(weekStartOf(first), weekStartOf(today)) / 7) || 0;
 }
 
+/** Birthdays are pink and other iPhone events blue; a plan has its category's color. */
+export function cardColor(s: AppState, kind: CardKind): CategoryColor {
+  if (kind === 'birthday') return 'pink';
+  return kind === 'event' ? 'blue' : categoryOf(s.settings.planCategories, kind).color;
+}
+
 function toCard(s: AppState, e: DayEntry, date: ISODate): WeekCard | null {
-  if (e.type === 'plan') return { key: e.key, time: planTimeLabel(e.plan, date, whenLabel), title: e.plan.title, kind: e.plan.kind, source: 'plan', planId: e.plan.id };
+  if (e.type === 'plan') return { key: e.key, time: planTimeLabel(e.plan, date, whenLabel), title: e.plan.title, kind: e.plan.kind, color: cardColor(s, e.plan.kind), source: 'plan', planId: e.plan.id };
   if (e.type === 'recurring') {
     return {
       key: e.key,
       time: whenLabel(e.plan.when),
       title: e.plan.title,
       kind: e.plan.kind,
+      color: cardColor(s, e.plan.kind),
       source: 'routine',
       standing: { planId: e.plan.id, from: e.from, moved: e.moved },
     };
   }
   if (e.type === 'event') {
     const ev = e.event;
+    const kind = isBirthday(s, ev) ? 'birthday' : 'event';
     return {
       key: e.key,
       time: ev.allDay ? 'All day' : clockAmPm(minutesOf(new Date(ev.start))),
       title: ev.title,
-      kind: isBirthday(s, ev) ? 'birthday' : 'event',
+      kind,
+      color: cardColor(s, kind),
       source: 'iphone',
       eventKey: ev.key,
     };
@@ -116,13 +128,17 @@ function toCard(s: AppState, e: DayEntry, date: ISODate): WeekCard | null {
 /** Past weeks read iPhone events from the day's saved snapshot: the live import starts this week. */
 function snapshotCards(s: AppState, events: EventSnapshot[]): { allDay: WeekCard[]; timed: WeekCard[] } {
   const birthdays = new Set(s.calendar.calendars.filter((c) => c.isBirthdays).map((c) => c.title));
-  const card = (ev: EventSnapshot): WeekCard => ({
-    key: `event:${ev.key}`,
-    time: ev.allDay ? 'All day' : clockAmPm(minutesOf(new Date(ev.start))),
-    title: ev.title,
-    kind: birthdays.has(ev.calendarTitle) || isBirthdayTitle(ev.title) ? 'birthday' : 'event',
-    source: 'iphone',
-  });
+  const card = (ev: EventSnapshot): WeekCard => {
+    const kind = birthdays.has(ev.calendarTitle) || isBirthdayTitle(ev.title) ? 'birthday' : 'event';
+    return {
+      key: `event:${ev.key}`,
+      time: ev.allDay ? 'All day' : clockAmPm(minutesOf(new Date(ev.start))),
+      title: ev.title,
+      kind,
+      color: cardColor(s, kind),
+      source: 'iphone',
+    };
+  };
   const sorted = [...events].sort((a, b) => a.start.localeCompare(b.start));
   return { allDay: sorted.filter((e) => e.allDay).map(card), timed: sorted.filter((e) => !e.allDay).map(card) };
 }
@@ -276,9 +292,23 @@ export function buildWeek(s: AppState, now: Date, offset: number): WeekView {
 
 // ——— Month: plans, birthdays and kept iPhone events, but never the routine, so free days stand out ———
 
-/** The kinds the month grid shows: lunches and dinners count as hangouts, iPhone events as "other" (blue). */
-export const MONTH_KINDS: CardKind[] = ['hangout', 'birthday', 'other'];
-const monthKind = (k: CardKind): CardKind => (k === 'lunch' || k === 'dinner' ? 'hangout' : k === 'event' ? 'other' : k);
+/** What the month grid tells apart: lunches and dinners count as hangouts, iPhone events as "other" (blue). */
+function monthKind(s: AppState, k: CardKind): CardKind {
+  const has = (id: CardKind) => s.settings.planCategories.some((c) => c.id === id);
+  if (k === 'birthday') return k;
+  if ((k === 'lunch' || k === 'dinner') && has('hangout')) return 'hangout';
+  return has(k) ? k : OTHER;
+}
+
+export interface MonthKey { kind: CardKind; label: string; color: CategoryColor }
+
+/** The key under the month grid: hangouts, birthdays, the owner's own categories, then the rest. */
+function monthLegend(s: AppState): MonthKey[] {
+  const own = s.settings.planCategories.filter((c) => c.id !== OTHER && monthKind(s, c.id) === c.id);
+  const key = (c: { id: CardKind; name: string; color: CategoryColor }): MonthKey => ({ kind: c.id, label: c.name === 'Hangout' ? 'Hangouts' : c.name, color: c.color });
+  const other = categoryOf(s.settings.planCategories, OTHER);
+  return [...own.filter((c) => c.id === 'hangout').map(key), { kind: 'birthday', label: 'Birthdays', color: 'pink' }, ...own.filter((c) => c.id !== 'hangout').map(key), key(other)];
+}
 
 export interface MonthDay { date: ISODate; dayNum: number; inMonth: boolean; isToday: boolean; past: boolean; kinds: CardKind[] }
 export interface MonthView {
@@ -289,6 +319,7 @@ export interface MonthView {
   year: number;
   /** Rows of 7, Monday first. */
   weeks: MonthDay[][];
+  legend: MonthKey[];
   /** Plans and birthdays in the month (standing plans from the routine don't count). */
   planCount: number;
   /** "Dec 26 – 27", the next Saturday and Sunday with no plans. */
@@ -338,8 +369,7 @@ export function buildMonth(s: AppState, now: Date, offset: number): MonthView {
       const inMonth = fromISODate(date).getMonth() === month;
       const kinds = dayCards(s, date, today)
         .filter((c) => c.source !== 'routine')
-        .map((c) => monthKind(c.kind))
-        .filter((k) => MONTH_KINDS.includes(k));
+        .map((c) => monthKind(s, c.kind));
       if (inMonth) planCount += kinds.length;
       row.push({ date, dayNum: Number(date.slice(8)), inMonth, isToday: date === today, past: date < today, kinds });
     }
@@ -353,6 +383,7 @@ export function buildMonth(s: AppState, now: Date, offset: number): MonthView {
     title: monthName(first),
     year: fromISODate(first).getFullYear(),
     weeks,
+    legend: monthLegend(s),
     planCount,
     ...(free ? { nextFreeWeekend: free } : {}),
   };

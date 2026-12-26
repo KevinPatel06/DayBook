@@ -43,6 +43,7 @@ yarn-error.*
 # build outputs (CI)
 build/
 Payload/
+*.ipa
 
 # local-only
 .superpowers/

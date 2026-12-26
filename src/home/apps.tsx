@@ -3,62 +3,82 @@ import type { Href } from 'expo-router';
 import { type ReactNode, useMemo } from 'react';
 
 import { useBudget, useBudgetVersion } from '../budget/BudgetContext';
-import { budgetSummary } from '../budget/summary';
+import { type BudgetSummary, NO_BUDGET, budgetSummary, moneyFacts } from '../budget/summary';
 import { useAppState } from '../data/StoreContext';
-import { dayCards } from '../domain/week';
-import { addDays, toISODate } from '../lib/dates';
-import { useTheme } from '../ui/ThemeContext';
+import { nextUp } from '../domain/next';
+import { toISODate } from '../lib/dates';
 import { useNow } from '../ui/useNow';
-import { type DayCell, MoneyPicture, PlanPicture } from './pictures';
+import { planCells } from './cells';
+import { MoneyPicture, PlanPicture } from './pictures';
+
+/** What a tile says: the one thing worth knowing before opening the app. */
+export interface AppFacts {
+  /** The headline, in big type: "Gym at 6:00", "$437". */
+  big: string;
+  under: string;
+  extra: string | null;
+  /** The same on a small tile, once there are more than two apps. */
+  short: string;
+  /** A word or two when the app needs the owner ("Payday"), or null. */
+  needs: string | null;
+}
 
 export interface HomeApp {
   id: string;
   name: string;
   href: Href;
+  /** The tile's color, its text, and the softer text for `extra`. The same in the dark look. */
+  look: { bg: string; ink: string; soft: string };
+  /** How big `big` is on a wide tile when it's short. */
+  bigSize: number;
   /** The cropped picture in the tile's corner, 200 × 150 at any width. */
   Picture: (props: { width: number }) => ReactNode;
-  /** A word or two when the app needs the owner ("Payday"), or null. Always the same hook, so it may use hooks. */
-  useNeeds: () => string | null;
+  /** Always the same hook for an app, so it may use hooks. */
+  useFacts: () => AppFacts;
 }
 
 function PlanTilePicture({ width }: { width: number }) {
-  const t = useTheme();
   const s = useAppState();
   const today = toISODate(useNow());
-  const cells = useMemo<DayCell[]>(
-    () =>
-      Array.from({ length: 20 }, (_, i) => {
-        // Today sits in the second row, fourth across, where the crop always shows it.
-        const date = addDays(today, (Math.floor(i / 5) - 1) * 7 + (i % 5) - 3);
-        const kind = dayCards(s, date, today).find((c) => c.source !== 'routine')?.kind;
-        return { key: date, day: Number(date.slice(8)), isToday: date === today, ...(kind ? { kind } : {}) };
-      }),
-    [s, today],
-  );
-  return <PlanPicture cells={cells} width={width} t={t} />;
+  const cells = useMemo(() => planCells(s, today), [s, today]);
+  return <PlanPicture cells={cells} width={width} />;
 }
 
-function useBudgetSummary() {
+function usePlanFacts(): AppFacts {
+  const s = useAppState();
+  const now = useNow();
+  return useMemo(() => {
+    const next = nextUp(s, now);
+    return { big: next.headline, under: next.line, extra: null, short: next.headline, needs: null };
+  }, [s, now]);
+}
+
+export function useBudgetSummary(): BudgetSummary {
   const state = useBudget();
   const version = useBudgetVersion();
   const today = toISODate(useNow());
   return useMemo(() => {
-    if (!state.ok) return { left: 0, needs: null };
+    if (!state.ok) return NO_BUDGET;
     try {
       return budgetSummary();
     } catch (e) {
       console.warn('Budget summary failed', e);
-      return { left: 0, needs: null };
+      return NO_BUDGET;
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- version and today say when the numbers may differ
   }, [state, version, today]);
 }
 
 function MoneyTilePicture({ width }: { width: number }) {
-  return <MoneyPicture left={useBudgetSummary().left} width={width} t={useTheme()} />;
+  return <MoneyPicture left={useBudgetSummary().left} width={width} />;
+}
+
+function useMoneyFacts(): AppFacts {
+  const b = useBudgetSummary();
+  return { ...moneyFacts(b), needs: b.ready ? b.needs : null };
 }
 
 export const APPS: HomeApp[] = [
-  { id: 'plan', name: 'Plan', href: '/planner', Picture: PlanTilePicture, useNeeds: () => null },
-  { id: 'money', name: 'Money', href: '/money', Picture: MoneyTilePicture, useNeeds: () => useBudgetSummary().needs },
+  { id: 'plan', name: 'Plan', href: '/planner', look: { bg: '#FF8A4C', ink: '#1F1300', soft: '#1F1300' }, bigSize: 42, Picture: PlanTilePicture, useFacts: usePlanFacts },
+  { id: 'money', name: 'Money', href: '/money', look: { bg: '#174F36', ink: '#FFFFFF', soft: '#A8E6C5' }, bigSize: 66, Picture: MoneyTilePicture, useFacts: useMoneyFacts },
 ];

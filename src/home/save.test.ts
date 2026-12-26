@@ -1,10 +1,11 @@
 import { createStore } from '../data/store';
+import { emptyState } from '../domain/template';
 import { createTestDb } from '../test/sqliteDb';
 import { type AddContext, parseItem } from './parse';
 import { saveItems } from './save';
 
 const now = new Date(2026, 11, 25, 15, 0);
-const ctx: AddContext = { today: '2026-12-25', budgetOpen: true, categories: [], history: [] };
+const ctx: AddContext = { today: '2026-12-25', budgetOpen: true, categories: [], history: [], planCategories: emptyState().settings.planCategories };
 const items = (...raws: string[]) => raws.map((r) => parseItem(r, ctx));
 const fakeBudget = (call = jest.fn()) => ({ call, has: () => true, version: () => 0, subscribe: () => () => {}, reloaded: () => {} });
 

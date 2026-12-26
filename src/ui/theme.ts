@@ -1,9 +1,9 @@
 // Theme tokens: the Bento look (light grey ground, white rounded tiles, one orange accent), with a dark version.
-import type { BlockId, PlanKind, Settings, Tag } from '../domain/types';
+import type { BlockId, CategoryColor, Settings, Tag } from '../domain/types';
 
 type CatKey = 'trade' | 'love' | 'free' | 'wind' | 'work' | 'warm';
 /** Soft tile colors: plan kinds on Week, plus the Wind down tile on Today. */
-export type TintKey = 'food' | 'hangout' | 'birthday' | 'other' | 'lilac';
+export type TintKey = 'food' | 'hangout' | 'birthday' | 'other' | 'lilac' | 'teal' | 'red';
 export interface Tint { bg: string; ink: string; dot: string }
 
 export interface Theme {
@@ -102,6 +102,8 @@ export const LIGHT: Theme = {
     birthday: { bg: '#FCE4EE', ink: '#5E1031', dot: '#BE185D' },
     other: { bg: '#DCE6FE', ink: '#1E3A8A', dot: '#1E3A8A' },
     lilac: { bg: '#DCD8F5', ink: '#251C66', dot: '#6248C2' },
+    teal: { bg: '#CFEFEC', ink: '#0F3D3A', dot: '#0F766E' },
+    red: { bg: '#FBDDD8', ink: '#6B1A10', dot: '#C2321F' },
   },
   freeInk: '#15803D',
   sortBg: '#FFF4EC',
@@ -162,6 +164,8 @@ export const DARK: Theme = {
     birthday: { bg: '#3A1726', ink: '#FF9CBF', dot: '#FF9CBF' },
     other: { bg: '#18264A', ink: '#A9C1FF', dot: '#8FB0FF' },
     lilac: { bg: '#241F45', ink: '#C7B2FF', dot: '#C7B2FF' },
+    teal: { bg: '#10302E', ink: '#7FDAD2', dot: '#5FCFC5' },
+    red: { bg: '#3B1813', ink: '#FFA999', dot: '#FF8F7A' },
   },
   freeInk: '#7FD9A8',
   sortBg: '#2A1D14',
@@ -199,12 +203,8 @@ export function resolveTheme(settings: Settings, scheme: string | null | undefin
 
 export const TAG_COLOR: Record<Tag, CatKey> = { trading: 'trade', health: 'love', projects: 'wind', life: 'free' };
 export const BLOCK_COLOR: Record<BlockId, CatKey> = { morning: 'free', afternoon: 'work', evening: 'trade', winddown: 'wind' };
-export const PLAN_COLOR: Record<PlanKind, CatKey> = { lunch: 'warm', dinner: 'warm', hangout: 'free', other: 'trade' };
 
-/** The soft tint for a plan card: food, hangout, birthday or anything else. */
-export function planTint(kind: PlanKind | 'event' | 'birthday', t: Theme): Tint {
-  if (kind === 'lunch' || kind === 'dinner') return t.tint.food;
-  if (kind === 'hangout') return t.tint.hangout;
-  if (kind === 'birthday') return t.tint.birthday;
-  return t.tint.other;
-}
+const COLOR_TINT: Record<CategoryColor, TintKey> = { amber: 'food', green: 'hangout', pink: 'birthday', blue: 'other', purple: 'lilac', teal: 'teal', red: 'red' };
+
+/** The soft tint for a plan's color: a pale fill, readable text on it, and a strong dot. */
+export const planTint = (color: CategoryColor, t: Theme): Tint => t.tint[COLOR_TINT[color]];

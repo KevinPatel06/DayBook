@@ -8,7 +8,7 @@ import { canTick, toggleEntry } from '../../domain/ticks';
 import { buildToday } from '../../domain/today';
 import { plural } from '../../lib/format';
 import { BuddyTile, ComingUpTile, EarlierTile, HeadsUpTile, LaterTile, NowTile } from '../../ui/blocks';
-import { Screen } from '../../ui/kit';
+import { HOME_BUTTON_SPACE, Screen } from '../../ui/kit';
 import { useTheme } from '../../ui/ThemeContext';
 import { Txt } from '../../ui/Txt';
 import { useNow } from '../../ui/useNow';
@@ -77,6 +77,6 @@ export default function TodayScreen() {
 }
 
 const styles = StyleSheet.create({
-  titleRow: { flexDirection: 'row', alignItems: 'baseline', gap: 10 },
+  titleRow: { flexDirection: 'row', alignItems: 'baseline', gap: 10, paddingRight: HOME_BUTTON_SPACE },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
 });

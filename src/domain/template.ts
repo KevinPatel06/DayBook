@@ -1,4 +1,5 @@
 import { addDays, weekStartOf, weekdayOf } from '../lib/dates';
+import { DEFAULT_CATEGORIES } from './categories';
 import type { AppState, BlockId, BlockTimes, DayRecord, ISODate, Minutes, Template } from './types';
 
 export const BLOCK_ORDER: BlockId[] = ['morning', 'afternoon', 'evening', 'winddown'];
@@ -16,7 +17,13 @@ export function emptyTemplate(): Template {
 
 export function emptyState(): AppState {
   return {
-    settings: { charcoalInDark: false },
+    settings: {
+      charcoalInDark: false,
+      planCategories: DEFAULT_CATEGORIES.map((c) => ({ ...c, remind: [...c.remind] })),
+      planReminders: true,
+      planRemindAt: 9 * 60,
+      birthdayRemind: [7],
+    },
     template: emptyTemplate(),
     goalTargets: { gym: 3, trading: 2, cardio: 3 },
     days: {},

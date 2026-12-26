@@ -1,6 +1,6 @@
 // Settings rows, shared by the planner's Settings tab and DayBook's.
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Icon } from './Icon';
 import { useTheme } from './ThemeContext';
@@ -21,12 +21,15 @@ export function LinkRow({
   onPress,
   first = false,
   expanded,
+  dot,
 }: {
   label: string;
   detail?: string;
   onPress: () => void;
   first?: boolean;
   expanded?: boolean;
+  /** A color to show before the label. */
+  dot?: string;
 }) {
   const t = useTheme();
   return (
@@ -36,6 +39,7 @@ export function LinkRow({
       onPress={onPress}
       style={({ pressed }) => [styles.link, { borderTopWidth: first ? 0 : 1, borderTopColor: t.line, opacity: pressed ? 0.7 : 1 }]}
     >
+      {dot ? <View style={[styles.dot, { backgroundColor: dot }]} /> : null}
       <Txt size={15} color={t.ink} style={{ flex: 1 }}>
         {label}
       </Txt>
@@ -51,5 +55,6 @@ export function LinkRow({
 
 const styles = StyleSheet.create({
   section: { marginTop: 6, marginBottom: -6, marginLeft: 4, letterSpacing: 0.7 },
+  dot: { width: 10, height: 10, borderRadius: 5 },
   link: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52 },
 });

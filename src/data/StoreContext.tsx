@@ -1,6 +1,6 @@
 import { type ReactNode, createContext, useContext, useSyncExternalStore } from 'react';
 
-import type { AppState } from '../domain/types';
+import type { AppState, Settings } from '../domain/types';
 import type { Store } from './store';
 
 const StoreContext = createContext<Store | null>(null);
@@ -19,4 +19,10 @@ export function useStore(): Store {
 export function useAppState(): AppState {
   const store = useStore();
   return useSyncExternalStore(store.subscribe, store.getState);
+}
+
+/** Just the settings: re-renders only when one of them changes, not on every tick or plan. */
+export function useSettings(): Settings {
+  const store = useStore();
+  return useSyncExternalStore(store.subscribe, () => store.getState().settings);
 }

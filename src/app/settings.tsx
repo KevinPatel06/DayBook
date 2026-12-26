@@ -11,6 +11,7 @@ import { BackLink, Card, Screen, Switch, shadow } from '../ui/kit';
 import { LinkRow, Section } from '../ui/rows';
 import { useTheme } from '../ui/ThemeContext';
 import { Txt } from '../ui/Txt';
+import { widgetsConnected } from '../widgets/sync';
 
 export default function DayBookSettings() {
   const t = useTheme();
@@ -72,6 +73,21 @@ export default function DayBookSettings() {
         </View>
       </Card>
 
+      <Section>Notifications and widgets</Section>
+      <View style={[styles.links, { backgroundColor: t.card }, shadow(t)]}>
+        <LinkRow first label="Notifications" detail="Expenses, plans, birthdays" onPress={() => router.push('/notifications')} />
+        <View style={[styles.widgets, { borderTopColor: t.line }]}>
+          <Txt size={15} color={t.ink}>
+            Widgets
+          </Txt>
+          <Txt size={13} color={t.muted}>
+            {widgetsConnected()
+              ? 'Hold down on your Home Screen, tap Edit, then Add Widget, and pick DayBook.'
+              : "They can't show your data in this install: the signing app left out the storage they share with DayBook. The Plan and Money buttons still work."}
+          </Txt>
+        </View>
+      </View>
+
       <Section>Plan data</Section>
       <View style={[styles.links, { backgroundColor: t.card }, shadow(t)]}>
         <LinkRow first label="Back up" detail="Save to Files" onPress={() => backUpPlanner(store)} />
@@ -98,4 +114,5 @@ export default function DayBookSettings() {
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 },
   links: { borderRadius: 22, paddingHorizontal: 14 },
+  widgets: { borderTopWidth: 1, paddingVertical: 14, gap: 4 },
 });
