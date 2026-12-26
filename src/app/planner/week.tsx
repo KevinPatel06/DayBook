@@ -5,14 +5,14 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useAppState } from '../../data/StoreContext';
 import { MAX_WEEK_OFFSET, buildMonth, buildWeek, dayCards } from '../../domain/week';
-import { toISODate } from '../../lib/dates';
+import { fromISODate } from '../../lib/dates';
 import { shortDate, weekdayShort } from '../../lib/format';
 import { Icon } from '../../ui/Icon';
 import { HOME_BUTTON_SPACE, RoundButton, Screen, Segmented, Tile } from '../../ui/kit';
 import { useTheme } from '../../ui/ThemeContext';
 import { Txt } from '../../ui/Txt';
 import { MOVE_HINT, useMoveStandingPlan } from '../../ui/useMoveStandingPlan';
-import { useNow } from '../../ui/useNow';
+import { useToday } from '../../ui/useNow';
 import { DayRow, GoalsTile, MonthGrid, MonthLegend, PlanLine } from '../../ui/weekParts';
 
 type Mode = 'week' | 'month';
@@ -72,9 +72,9 @@ const MODES: { id: Mode; label: string }[] = [
 
 function WeekList({ mode, setMode }: { mode: Mode; setMode: (m: Mode) => void }) {
   const s = useAppState();
-  const now = useNow();
+  const today = useToday();
   const [offset, setOffset] = useState(0);
-  const v = useMemo(() => buildWeek(s, now, offset), [s, now, offset]);
+  const v = useMemo(() => buildWeek(s, fromISODate(today), offset), [s, today, offset]);
 
   return (
     <Screen>
@@ -107,18 +107,17 @@ function WeekList({ mode, setMode }: { mode: Mode; setMode: (m: Mode) => void })
 function MonthPlans({ mode, setMode }: { mode: Mode; setMode: (m: Mode) => void }) {
   const t = useTheme();
   const s = useAppState();
-  const now = useNow();
-  const today = toISODate(now);
+  const today = useToday();
   const [offset, setOffset] = useState(0);
   const [selected, setSelected] = useState(today);
-  const m = useMemo(() => buildMonth(s, now, offset), [s, now, offset]);
+  const m = useMemo(() => buildMonth(s, fromISODate(today), offset), [s, today, offset]);
   const cards = useMemo(() => dayCards(s, selected, today), [s, selected, today]);
   const canPlan = selected >= today;
   const moveStanding = useMoveStandingPlan();
 
   const goMonth = (next: number) => {
     setOffset(next);
-    const v = buildMonth(s, now, next);
+    const v = buildMonth(s, fromISODate(today), next);
     const inMonth = v.weeks.flat().filter((d) => d.inMonth);
     setSelected(inMonth.some((d) => d.date === today) ? today : inMonth[0].date);
   };

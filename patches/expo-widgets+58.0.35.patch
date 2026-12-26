@@ -1,3 +1,18 @@
+diff --git a/node_modules/expo-widgets/ios/Widgets/TimelineProvider.swift b/node_modules/expo-widgets/ios/Widgets/TimelineProvider.swift
+index f339d98..a188b85 100644
+--- a/node_modules/expo-widgets/ios/Widgets/TimelineProvider.swift
++++ b/node_modules/expo-widgets/ios/Widgets/TimelineProvider.swift
+@@ -31,7 +31,9 @@ public struct WidgetsTimelineProvider: TimelineProvider {
+ 
+     let entries = parseTimeline(identifier: groupIdentifier, name: name, family: context.family)
+ 
+-    let timeline = Timeline<WidgetsTimelineEntry>(entries: entries, policy: .atEnd)
++    // DayBook: only the app can add entries, and it reloads the widget when it does. With .atEnd, iOS would
++    // keep waking the widget to ask for more once its last entry has passed.
++    let timeline = Timeline<WidgetsTimelineEntry>(entries: entries, policy: .never)
+     completion(timeline)
+   }
+ 
 diff --git a/node_modules/expo-widgets/ios/WidgetsStorage.swift b/node_modules/expo-widgets/ios/WidgetsStorage.swift
 index 86f9d6c..a9cf1b2 100644
 --- a/node_modules/expo-widgets/ios/WidgetsStorage.swift
@@ -59,3 +74,16 @@ index 86f9d6c..a9cf1b2 100644
    static let defaults = UserDefaults(suiteName: appGroupIdentifier)
  
    static func set(_ value: [String: Any], forKey key: String) {
+diff --git a/node_modules/expo-widgets/plugin/build/ios/withWidgetSourceFiles.js b/node_modules/expo-widgets/plugin/build/ios/withWidgetSourceFiles.js
+index a43f48f..dd9159b 100644
+--- a/node_modules/expo-widgets/plugin/build/ios/withWidgetSourceFiles.js
++++ b/node_modules/expo-widgets/plugin/build/ios/withWidgetSourceFiles.js
+@@ -380,7 +380,7 @@ struct ${widget.name}TimelineProvider: AppIntentTimelineProvider {
+ 
+   func timeline(for configuration: ${widget.name}ConfigurationAppIntent, in context: Context) async -> Timeline<${widget.name}TimelineEntry> {
+     let entries = self.parseTimeline(configuration: configuration)
+-    let timeline = Timeline<${widget.name}TimelineEntry>(entries: entries, policy: .atEnd)
++    let timeline = Timeline<${widget.name}TimelineEntry>(entries: entries, policy: .never)
+     return timeline
+   }
+   

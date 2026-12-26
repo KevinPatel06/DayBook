@@ -5,11 +5,13 @@ import type { ExpenseCategory } from '../../budget/shared/types';
 import type { Budget } from '../budget/budget';
 import type { Store } from '../data/store';
 import { toggleTaskDone } from '../domain/tasks';
+import { setTickAt } from '../domain/ticks';
 import { addContext, sortDraft } from '../home/context';
 import { getDraft, keepLeft, setDraft } from '../home/draft';
 import { saveItems } from '../home/save';
 import { toISODate } from '../lib/dates';
 import type { AddProps, UsualTap } from './data';
+import type { TickTap } from './planner';
 
 /** Save all, as if it had been tapped in DayBook at that moment: "coffee 5" goes on that day. Returns new plans' ids. */
 export function collectSave(saveAt: number, store: Store, budget: Budget | null): string[] {
@@ -45,6 +47,11 @@ export function collectDone(ids: string[], store: Store, now: Date): void {
     const task = store.getState().tasks[id];
     if (task && !task.doneAt) store.update((s) => toggleTaskDone(s, id, now));
   }
+}
+
+/** Ticks from Right now and Week goals, in the order they were made, each on its own day. */
+export function collectTicks(taps: TickTap[], store: Store): void {
+  for (const t of [...taps].sort((a, b) => a.at - b.at)) store.update((s) => setTickAt(s, t.date, t.key, t.on, new Date(t.at)));
 }
 
 export const nothingTapped = (p?: AddProps) => !p || (p.saveAt === 0 && p.taps.length === 0);

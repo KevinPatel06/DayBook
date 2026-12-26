@@ -10,9 +10,14 @@ import type { AddProps, Usual } from './data';
 const AddAnything = (props: AddProps, environment: WidgetEnvironment) => {
   'widget';
   const dark = environment.colorScheme === 'dark';
-  const c = dark
-    ? { bg: '#1C1E22', field: '#2A2D33', ink: '#F2F3F5', soft: '#A3A8B0', go: '#FF8A4C', goInk: '#1F1300', warn: '#FFB48A' }
-    : { bg: '#FFFFFF', field: '#EDEFF2', ink: '#16181C', soft: '#5B616B', go: '#FF8A4C', goInk: '#1F1300', warn: '#B4410A' };
+  // iOS's tinted or clear Home Screen and StandBy: no background, and one color for everything, so only how see-through it is can tell things apart.
+  const bare = (environment as { showsContainerBackground?: boolean }).showsContainerBackground === false;
+  const flat = bare || (environment.widgetRenderingMode ?? 'fullColor') !== 'fullColor';
+  const c = flat
+    ? { field: '#FFFFFF26', ink: '#FFFFFF', soft: '#FFFFFFB3', go: '#FFFFFF59', goInk: '#FFFFFF', warn: '#FFFFFF', plus: '#FFFFFF40', plusInk: '#FFFFFF', done: '#FFFFFF' }
+    : dark
+      ? { field: '#2A2D33', ink: '#F2F3F5', soft: '#A3A8B0', go: '#FF8A4C', goInk: '#1F1300', warn: '#FFB48A', plus: '#F2F3F5', plusInk: '#1C1E22', done: '#7FD9A8' }
+      : { field: '#EDEFF2', ink: '#16181C', soft: '#5B616B', go: '#FF8A4C', goInk: '#1F1300', warn: '#B4410A', plus: '#16181C', plusInk: '#FFFFFF', done: '#15803D' };
   const large = environment.widgetFamily === 'systemLarge';
   const icons = { expense: 'dollarsign', plan: 'calendar', task: 'flag.fill', note: 'note.text' } as const;
   const type = (size: number, weight: 'medium' | 'semibold' | 'bold', color: string) => [font({ size, weight }), foregroundStyle(color), lineLimit(1)];
@@ -30,7 +35,7 @@ const AddAnything = (props: AddProps, environment: WidgetEnvironment) => {
         <HStack spacing={8} modifiers={[padding({ leading: 14, trailing: 7 }), frame({ maxWidth: Infinity }), frame({ height: 44 }), background(c.field, shapes.roundedRectangle({ cornerRadius: 15 }))]}>
           <Text modifiers={type(15, 'medium', c.soft)}>{props.total > 0 && props.saveAt === 0 ? 'Keep writing' : 'Add anything'}</Text>
           <Spacer />
-          <Image systemName="plus" modifiers={[font({ size: 14, weight: 'bold' }), foregroundStyle(c.bg), frame({ width: 30, height: 30 }), background(c.ink, shapes.roundedRectangle({ cornerRadius: 11 }))]} />
+          <Image systemName="plus" modifiers={[font({ size: 14, weight: 'bold' }), foregroundStyle(c.plusInk), frame({ width: 30, height: 30 }), background(c.plus, shapes.roundedRectangle({ cornerRadius: 11 }))]} />
         </HStack>
       </Link>
       {canSave ? (
@@ -71,7 +76,7 @@ const AddAnything = (props: AddProps, environment: WidgetEnvironment) => {
 
   const note = (title: string, onUndo: () => Partial<AddProps>, target: string) => (
     <HStack spacing={9}>
-      <Image systemName="checkmark.circle.fill" modifiers={[font({ size: 20, weight: 'semibold' }), foregroundStyle(dark ? '#7FD9A8' : '#15803D')]} />
+      <Image systemName="checkmark.circle.fill" modifiers={[font({ size: 20, weight: 'semibold' }), foregroundStyle(c.done)]} />
       <VStack alignment="leading" spacing={1}>
         <Text modifiers={type(14, 'semibold', c.ink)}>{title}</Text>
         <Text modifiers={type(12, 'medium', c.soft)}>Goes in when DayBook opens</Text>
@@ -83,7 +88,7 @@ const AddAnything = (props: AddProps, environment: WidgetEnvironment) => {
 
   const add = (u: Usual) => (
     <Button key={u.id} target={`usual:${u.id}`} onPress={() => ({ taps: [...props.taps, { ...u, key: `${u.id}:${Date.now()}`, at: Date.now() }] })} modifiers={[buttonStyle('plain')]}>
-      <HStack spacing={6} modifiers={[padding({ horizontal: 11 }), large ? frame({ maxWidth: Infinity }) : frame({ maxWidth: Infinity, maxHeight: Infinity }), ...(large ? [frame({ height: 44 })] : []), background(c.field, shapes.roundedRectangle({ cornerRadius: large ? 14 : 12 }))]}>
+      <HStack spacing={6} modifiers={[padding({ horizontal: 11 }), large ? frame({ maxWidth: Infinity }) : frame({ maxWidth: Infinity, maxHeight: Infinity }), ...(large ? [frame({ height: 42 })] : []), background(c.field, shapes.roundedRectangle({ cornerRadius: large ? 14 : 12 }))]}>
         <Text modifiers={type(large ? 15 : 13.5, 'semibold', c.ink)}>{u.label}</Text>
         {large ? <Spacer /> : null}
         {large ? <Image systemName="plus" modifiers={[font({ size: 13, weight: 'bold' }), foregroundStyle(c.soft)]} /> : null}
@@ -110,7 +115,7 @@ const AddAnything = (props: AddProps, environment: WidgetEnvironment) => {
   );
 
   return (
-    <VStack alignment="leading" spacing={large ? 14 : 10} modifiers={[frame({ maxWidth: Infinity, maxHeight: Infinity, alignment: 'topLeading' }), widgetURL('daybook://add'), containerBackground(c.bg, 'widget')]}>
+    <VStack alignment="leading" spacing={large ? 14 : 10} modifiers={[frame({ maxWidth: Infinity, maxHeight: Infinity, alignment: 'topLeading' }), widgetURL('daybook://add'), containerBackground(dark ? '#1C1E22' : '#FFFFFF', 'widget')]}>
       {box}
       {props.saveAt > 0 ? note(`${things(props.ready)} saved`, () => ({ saveAt: 0 }), 'undo-save') : props.total > 0 ? caught : quick}
     </VStack>

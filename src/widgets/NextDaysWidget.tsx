@@ -8,7 +8,13 @@ import type { NextDaysProps } from './data';
 const NextDays = (props: NextDaysProps, environment: WidgetEnvironment) => {
   'widget';
   const dark = environment.colorScheme === 'dark';
-  const c = dark ? { bg: '#1C1E22', ink: '#F2F3F5', soft: '#A3A8B0', free: '#7FD9A8' } : { bg: '#FFFFFF', ink: '#16181C', soft: '#5B616B', free: '#15803D' };
+  // iOS's tinted or clear Home Screen and StandBy: no background, and one color for everything, so only how see-through it is can tell things apart.
+  const bare = (environment as { showsContainerBackground?: boolean }).showsContainerBackground === false;
+  const flat = bare || (environment.widgetRenderingMode ?? 'fullColor') !== 'fullColor';
+  const c = {
+    bg: dark ? '#1C1E22' : '#FFFFFF',
+    ...(flat ? { ink: '#FFFFFF', soft: '#FFFFFFB3', free: '#FFFFFFB3' } : dark ? { ink: '#F2F3F5', soft: '#A3A8B0', free: '#7FD9A8' } : { ink: '#16181C', soft: '#5B616B', free: '#15803D' }),
+  };
   const dots = dark
     ? { amber: '#F2B866', green: '#7FD9A8', pink: '#FF9CBF', blue: '#8FB0FF', purple: '#C7B2FF', teal: '#5FCFC5', red: '#FF8F7A' }
     : { amber: '#D97706', green: '#15803D', pink: '#BE185D', blue: '#1E3A8A', purple: '#6248C2', teal: '#0F766E', red: '#C2321F' };
@@ -19,9 +25,9 @@ const NextDays = (props: NextDaysProps, environment: WidgetEnvironment) => {
 
   const plan = (it: Day['items'][number], key: string, withTime: boolean) => (
     <HStack key={key} spacing={7}>
-      <Capsule modifiers={[foregroundStyle(dots[it.color]), frame({ width: 4, height: 17 })]} />
+      <Capsule modifiers={[foregroundStyle(flat ? '#FFFFFFD9' : dots[it.color]), frame({ width: 4, height: 17 })]} />
       <Text modifiers={[...type(14.5, 'semibold', c.ink), layoutPriority(1)]}>{it.title}</Text>
-      {withTime && it.time !== 'All day' ? <Text modifiers={type(12.5, 'medium', c.soft)}>{it.time}</Text> : null}
+      {withTime && it.time !== 'All day' ? <Text modifiers={[...type(12.5, 'medium', c.soft), layoutPriority(2)]}>{it.time}</Text> : null}
     </HStack>
   );
 

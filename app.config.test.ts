@@ -41,6 +41,6 @@ test('every widget points at the file that makes it, and shares the app group', 
   expect(options.groupIdentifier).toBe('group.com.kevinpatel.daybook');
   for (const w of WIDGETS) {
     const code = readFileSync(w.ios.initialLayout, 'utf8');
-    expect(code).toMatch(new RegExp(`createWidget<\\w+>\\('${w.name}', `));
+    expect(code).toMatch(new RegExp(`createWidget<\\w+(, \\{.*\\})?>\\('${w.name}', `));
   }
 });

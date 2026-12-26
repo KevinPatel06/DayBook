@@ -28,15 +28,18 @@ const LeftToSpend = (props: MoneyProps, environment: WidgetEnvironment) => {
     );
   }
 
+  // iOS's tinted or clear Home Screen and StandBy: no background, and one color for everything, so only how see-through it is can tell things apart.
+  const bare = (environment as { showsContainerBackground?: boolean }).showsContainerBackground === false;
+  const flat = bare || (environment.widgetRenderingMode ?? 'fullColor') !== 'fullColor';
   const ink = '#FFFFFF';
-  const soft = '#A8E6C5';
+  const soft = flat ? '#FFFFFFCC' : '#A8E6C5';
   const lit = props.left > 0 ? Math.max(1, Math.round(props.left * 17)) : 0;
   const medium = family === 'systemMedium';
   // The middle of the gauge's circle sits low, so its open end is at the bottom.
   const gauge = (
     <ZStack modifiers={[frame({ width: 132, height: 100 })]}>
       {Array.from({ length: 17 }, (_, i) => (
-        <Capsule key={`tick${i}`} modifiers={[foregroundStyle(i < lit ? '#7FE0B0' : '#2C6B4A'), frame({ width: 8, height: 20 }), offset({ y: -54 }), rotationEffect(-116 + i * 14.5), offset({ y: 14 })]} />
+        <Capsule key={`tick${i}`} modifiers={[foregroundStyle(i < lit ? (flat ? '#FFFFFF' : '#7FE0B0') : flat ? '#FFFFFF33' : '#2C6B4A'), frame({ width: 8, height: 20 }), offset({ y: -54 }), rotationEffect(-116 + i * 14.5), offset({ y: 14 })]} />
       ))}
       {medium ? null : (
         <VStack spacing={0} modifiers={[frame({ width: 76 }), offset({ y: 15 })]}>
@@ -47,7 +50,7 @@ const LeftToSpend = (props: MoneyProps, environment: WidgetEnvironment) => {
     </ZStack>
   );
   const needs = props.needs ? (
-    <Text modifiers={[font({ size: 12, weight: 'bold' }), foregroundStyle('#2A1C00'), lineLimit(1), padding({ horizontal: 9, vertical: 4 }), background('#F2B04A', shapes.roundedRectangle({ cornerRadius: 9 }))]}>{props.needs}</Text>
+    <Text modifiers={[font({ size: 12, weight: 'bold' }), foregroundStyle(flat ? '#FFFFFF' : '#2A1C00'), lineLimit(1), padding({ horizontal: 9, vertical: 4 }), background(flat ? '#FFFFFF40' : '#F2B04A', shapes.roundedRectangle({ cornerRadius: 9 }))]}>{props.needs}</Text>
   ) : null;
 
   if (medium) {

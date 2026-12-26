@@ -7,7 +7,8 @@ import type { AppState, When } from '../domain/types';
 import { getDraft, setDraft } from '../home/draft';
 import { createTestDb } from '../test/sqliteDb';
 import { collectDone, collectSave, collectTaps } from './collect';
-import { addProps, money, nextDays, nextUpEntries, planIcon, priorities, usualExpenses } from './data';
+import { addProps, money, nextDays, planIcon, priorities, usualExpenses } from './data';
+import { nextUpEntries } from './planner';
 
 jest.mock('expo-sqlite/kv-store', () => ({ __esModule: true, default: { getItemSync: () => null, setItemSync: () => {}, removeItemSync: () => {} } }));
 

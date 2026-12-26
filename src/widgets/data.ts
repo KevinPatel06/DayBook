@@ -3,14 +3,13 @@
 // (today's date, what's next, dollars a day) comes as a list of moments.
 import type { Expense } from '../../budget/shared/types';
 import { type BudgetSummary, moneyFacts } from '../budget/summary';
-import { nextUp, nextUpMoments } from '../domain/next';
 import { buildPriorities } from '../domain/tasks';
 import type { AppState, CategoryColor, ISODate } from '../domain/types';
-import { dayCards } from '../domain/week';
 import { planCells } from '../home/cells';
 import type { AddItem, AddKind } from '../home/parse';
 import { addDays, fromISODate, toISODate } from '../lib/dates';
 import { weekdayShort } from '../lib/format';
+import { dayCache } from './planner';
 
 export interface Entry<P> {
   date: Date;
@@ -90,15 +89,13 @@ export interface NextDaysProps {
 const midnight = (d: ISODate) => fromISODate(d);
 
 /** Seven days from today, plans and birthdays only: the routine comes round every week anyway. One entry a day, for a week. */
-export function nextDays(s: AppState, now: Date): Entry<NextDaysProps>[] {
+export function nextDays(s: AppState, now: Date, cache = dayCache(s, toISODate(now))): Entry<NextDaysProps>[] {
   const today = toISODate(now);
   return Array.from({ length: 7 }, (_, shift) => {
     const first = addDays(today, shift);
     const days = Array.from({ length: 7 }, (_, i) => {
       const date = addDays(first, i);
-      const items = dayCards(s, date, first)
-        .filter((c) => c.source !== 'routine')
-        .map((c) => ({ title: c.title, time: c.time, color: c.color }));
+      const items = cache.cards(date).map((c) => ({ title: c.title, time: c.time, color: c.color }));
       return { date, name: i === 0 ? 'Today' : weekdayShort(date), day: Number(date.slice(8)), items };
     });
     return { date: shift === 0 ? now : midnight(first), props: { days, count: days.reduce((n, d) => n + d.items.length, 0) } };
@@ -109,13 +106,13 @@ export interface PlanProps {
   cells: { day: number; look: 'today' | 'plan' | 'birthday' | 'none' }[];
 }
 
-export function planIcon(s: AppState, now: Date): Entry<PlanProps>[] {
+export function planIcon(s: AppState, now: Date, cache = dayCache(s, toISODate(now))): Entry<PlanProps>[] {
   const today = toISODate(now);
   return Array.from({ length: 7 }, (_, i) => {
     const date = addDays(today, i);
     return {
       date: i === 0 ? now : midnight(date),
-      props: { cells: planCells(s, date).map((c) => ({ day: c.day, look: c.isToday ? ('today' as const) : (c.has ?? ('none' as const)) })) },
+      props: { cells: planCells(s, date, cache.cards).map((c) => ({ day: c.day, look: c.isToday ? ('today' as const) : (c.has ?? ('none' as const)) })) },
     };
   });
 }
@@ -149,25 +146,6 @@ export function money(b: BudgetSummary, now: Date): Entry<MoneyProps>[] {
     out.push({ date: midnight(date), props: show({ ...b, daysLeft, perDay: daysLeft > 0 ? Math.max(0, b.amount) / daysLeft : 0 }) });
   }
   return out;
-}
-
-export interface NextUpProps {
-  headline: string;
-  line: string;
-}
-
-/** iOS keeps a limited number of entries; two days of changes fit well within it. */
-const MOST_MOMENTS = 30;
-
-export function nextUpEntries(s: AppState, now: Date): Entry<NextUpProps>[] {
-  const out: Entry<NextUpProps>[] = [];
-  for (const date of nextUpMoments(s, now)) {
-    const n = nextUp(s, date);
-    const last = out[out.length - 1];
-    if (last?.props.headline === n.headline && last.props.line === n.still) continue;
-    out.push({ date, props: { headline: n.headline, line: n.still } });
-  }
-  return out.slice(0, MOST_MOMENTS);
 }
 
 export interface PrioritiesProps {

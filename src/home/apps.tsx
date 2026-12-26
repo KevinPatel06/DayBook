@@ -6,8 +6,7 @@ import { useBudget, useBudgetVersion } from '../budget/BudgetContext';
 import { type BudgetSummary, NO_BUDGET, budgetSummary, moneyFacts } from '../budget/summary';
 import { useAppState } from '../data/StoreContext';
 import { nextUp } from '../domain/next';
-import { toISODate } from '../lib/dates';
-import { useNow } from '../ui/useNow';
+import { useNow, useToday } from '../ui/useNow';
 import { planCells } from './cells';
 import { MoneyPicture, PlanPicture } from './pictures';
 
@@ -39,7 +38,7 @@ export interface HomeApp {
 
 function PlanTilePicture({ width }: { width: number }) {
   const s = useAppState();
-  const today = toISODate(useNow());
+  const today = useToday();
   const cells = useMemo(() => planCells(s, today), [s, today]);
   return <PlanPicture cells={cells} width={width} />;
 }
@@ -56,7 +55,7 @@ function usePlanFacts(): AppFacts {
 export function useBudgetSummary(): BudgetSummary {
   const state = useBudget();
   const version = useBudgetVersion();
-  const today = toISODate(useNow());
+  const today = useToday();
   return useMemo(() => {
     if (!state.ok) return NO_BUDGET;
     try {

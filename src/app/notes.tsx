@@ -20,7 +20,7 @@ type Tab = 'saved' | 'attached';
 export default function NotesScreen() {
   const t = useTheme();
   const s = useAppState();
-  const now = useNow(60_000);
+  const now = useNow();
   const [query, setQuery] = useState('');
   const [tab, setTab] = useState<Tab>('saved');
   const saved = useMemo(() => savedNotes(s, query), [s, query]);

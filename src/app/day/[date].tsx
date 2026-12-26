@@ -8,24 +8,23 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppState, useStore } from '../../data/StoreContext';
 import { toggleEntry } from '../../domain/ticks';
 import { MAX_WEEK_OFFSET, buildDay } from '../../domain/week';
-import { addDays, toISODate, weekStartOf } from '../../lib/dates';
+import { addDays, fromISODate, weekStartOf } from '../../lib/dates';
 import { Icon } from '../../ui/Icon';
 import { Label } from '../../ui/kit';
 import { useTheme } from '../../ui/ThemeContext';
 import { Txt } from '../../ui/Txt';
 import { MOVE_HINT, useMoveStandingPlan } from '../../ui/useMoveStandingPlan';
-import { useNow } from '../../ui/useNow';
+import { useToday } from '../../ui/useNow';
 import { PlanLine, RoutineRow, StatusChip } from '../../ui/weekParts';
 
 export default function DaySheet() {
   const t = useTheme();
   const s = useAppState();
   const store = useStore();
-  const now = useNow();
+  const today = useToday();
   const insets = useSafeAreaInsets();
   const { date } = useLocalSearchParams<{ date: string }>();
-  const day = useMemo(() => buildDay(s, now, date), [s, now, date]);
-  const today = toISODate(now);
+  const day = useMemo(() => buildDay(s, fromISODate(today), date), [s, today, date]);
   const lastPlanDay = addDays(weekStartOf(today), 7 * (MAX_WEEK_OFFSET + 1) - 1);
   const canPlan = date >= today && date <= lastPlanDay;
   const checkin = day.checkin;

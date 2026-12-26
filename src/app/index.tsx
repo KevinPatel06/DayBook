@@ -8,13 +8,12 @@ import { AddBox, Caught } from '../home/AddAnything';
 import { APPS } from '../home/apps';
 import { AppTiles } from '../home/AppTiles';
 import { useAddAnything } from '../home/useAddAnything';
-import { toISODate } from '../lib/dates';
 import { shortDate, weekdayName } from '../lib/format';
 import { Icon } from '../ui/Icon';
 import { FadeIn } from '../ui/motion';
 import { useTheme } from '../ui/ThemeContext';
 import { Txt } from '../ui/Txt';
-import { useNow } from '../ui/useNow';
+import { useToday } from '../ui/useNow';
 
 /** Long enough for the slide back to Home to finish first. */
 const PRELOAD_AFTER_MS = 500;
@@ -22,7 +21,7 @@ const PRELOAD_AFTER_MS = 500;
 export default function Home() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
-  const today = toISODate(useNow());
+  const today = useToday();
   const input = useRef<TextInputInstance>(null);
   const [writing, setWriting] = useState(false);
   const add = useAddAnything();

@@ -7,14 +7,13 @@ import { Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useAppState, useStore } from '../../data/StoreContext';
 import { addNote, attachedNotes, deleteNote, inboxNotes, keepNote, noteToTask, savedNotes, undoNoteToTask } from '../../domain/notes';
 import { type PriorityRow, buildPriorities, reorderTask, toggleTaskDone } from '../../domain/tasks';
-import { toISODate } from '../../lib/dates';
 import { font } from '../../ui/fonts';
 import { Icon } from '../../ui/Icon';
 import { HOME_BUTTON_SPACE, Screen, Tick, Tile } from '../../ui/kit';
 import { TAG_COLOR } from '../../ui/theme';
 import { useTheme } from '../../ui/ThemeContext';
 import { Txt } from '../../ui/Txt';
-import { useNow } from '../../ui/useNow';
+import { useToday } from '../../ui/useNow';
 
 type Shelf = 'someday' | 'done' | null;
 
@@ -22,8 +21,7 @@ export default function PrioritiesScreen() {
   const t = useTheme();
   const s = useAppState();
   const store = useStore();
-  const now = useNow(60_000);
-  const today = toISODate(now);
+  const today = useToday();
   const [text, setText] = useState('');
   const [shelf, setShelf] = useState<Shelf>(null);
   const [made, setMade] = useState<string | null>(null); // note just turned into a task

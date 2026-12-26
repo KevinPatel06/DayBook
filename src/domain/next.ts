@@ -12,6 +12,8 @@ export interface NextUp {
   /** The same without counting down, for a widget: "Tonight, 6:00 PM". */
   still: string;
   date: ISODate | null;
+  /** The moment it starts, when it has a set time. */
+  starts?: Date;
 }
 
 interface Candidate {
@@ -85,6 +87,8 @@ export function nextUp(s: AppState, now: Date): NextUp {
   if (!c) return { headline: 'All clear', line: 'Nothing planned this week', still: 'Nothing planned this week', date: null };
   const today = toISODate(now);
   const gap = daysBetween(today, c.date);
+  const [y, m, d] = c.date.split('-').map(Number);
+  const starts = c.timed ? { starts: new Date(y, m - 1, d, 0, c.start) } : {};
   const headline = c.timed ? `${c.title} at ${clock(c.start)}` : c.title;
   const allDay = !c.timed && c.until === 1440 && c.start === 0;
   if (gap === 0) {
@@ -94,10 +98,11 @@ export function nextUp(s: AppState, now: Date): NextUp {
       line: c.timed ? `${part}, ${countdown(c.start - minutesOf(now))}` : part,
       still: c.timed ? `${part}, ${clockAmPm(c.start)}` : part,
       date: c.date,
+      ...starts,
     };
   }
   const day = gap === 1 ? 'Tomorrow' : weekdayName(c.date);
-  return { headline, line: gap === 1 ? day : `${day}, in ${gap} days`, still: c.timed ? `${day}, ${clockAmPm(c.start)}` : day, date: c.date };
+  return { headline, line: gap === 1 ? day : `${day}, in ${gap} days`, still: c.timed ? `${day}, ${clockAmPm(c.start)}` : day, date: c.date, ...starts };
 }
 
 /** Moments when what's next changes over the coming two days, so a widget keeps up with the app closed. */

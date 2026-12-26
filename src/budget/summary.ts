@@ -1,5 +1,6 @@
 // What the rest of DayBook shows of the budget: its gauge, what's left, and a word when it needs the owner.
 import * as repo from '../../budget/core/repo';
+import type { BudgetMonthView } from '../../budget/shared/types';
 
 export interface BudgetSummary {
   /** False until the budget has been set up: there are no numbers yet. */
@@ -18,8 +19,10 @@ export const NO_BUDGET: BudgetSummary = { ready: false, left: 0, amount: 0, perD
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
 
 export function budgetSummary(): BudgetSummary {
-  if (!repo.getSettings().onboarded) return { ...NO_BUDGET, needs: 'Set up' };
-  const v = repo.budgetMonth();
+  return repo.getSettings().onboarded ? summaryOf(repo.budgetMonth()) : { ...NO_BUDGET, needs: 'Set up' };
+}
+
+export function summaryOf(v: BudgetMonthView): BudgetSummary {
   const left = v.planned.spend > 0 ? clamp(v.leftToSpend / v.planned.spend) : 0;
   const needs = v.pendingPaydays.length
     ? 'Payday'

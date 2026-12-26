@@ -82,7 +82,7 @@ export default function DayBookSettings() {
           </Txt>
           <Txt size={13} color={t.muted}>
             {widgetsConnected()
-              ? 'Hold down on your Home Screen, tap Edit, then Add Widget, and pick DayBook.'
+              ? 'Home Screen: hold down, tap Edit, then Add Widget, and pick DayBook. Lock Screen: hold down, tap Customize. To pick what one shows, hold down on it.'
               : "They can't show your data in this install: the signing app left out the storage they share with DayBook. The Plan and Money buttons still work."}
           </Txt>
         </View>

@@ -34,6 +34,7 @@ export function startServices(store: Store, state: BudgetState): () => void {
     if (timer) clearTimeout(timer);
     timer = setTimeout(follow, SETTLE_MS);
   };
+  /** On launch and on coming back: the calendar may have changed, and a new day may have begun. */
   const wake = () => {
     syncFromPhone(store, new Date()).catch(warn('Calendar sync failed'));
     if (budget) runDailyCheck().catch(warn('Reminder check failed'));
@@ -48,10 +49,15 @@ export function startServices(store: Store, state: BudgetState): () => void {
     onWidgetTap(soon),
     ...(budget ? [budget.subscribe(soon)] : []),
   ];
+  let away = false;
   const app = AppState.addEventListener('change', (s) => {
+    if (s === 'background') away = true;
     if (s === 'active') {
       refreshDay(store, new Date());
-      wake();
+      // Closing Control Center or a notification isn't coming back: reading a year of events again would be a waste.
+      if (away) wake();
+      else soon();
+      away = false;
     } else if (timer) {
       // On the way out: finish now, or iOS may put DayBook to sleep first.
       follow();
