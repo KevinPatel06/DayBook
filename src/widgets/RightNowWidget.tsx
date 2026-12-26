@@ -24,7 +24,10 @@ const RightNow = (props: RightNowProps, environment: WidgetEnvironment) => {
   const moon = props.part === "Day's done" ? <Image systemName="moon.fill" modifiers={[font({ size: 15, weight: 'semibold' }), paint('#F2B04A'), accessibilityHidden(true)]} /> : null;
 
   if (environment.widgetFamily === 'systemMedium') {
-    const rows = props.items.slice(0, 3);
+    // Moves along as things get ticked, keeping the last one in sight in case that was a slip.
+    const open = props.items.findIndex((it) => !isDone(it));
+    const from = Math.max(0, Math.min(props.items.length - 3, (open < 0 ? props.items.length : open) - 1));
+    const rows = props.items.slice(from, from + 3);
     return (
       <VStack alignment="leading" spacing={0} modifiers={root}>
         <HStack spacing={7} modifiers={[frame({ height: 20 })]}>
