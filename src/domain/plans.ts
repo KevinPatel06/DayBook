@@ -81,6 +81,11 @@ export function draftTitle(d: PlanDraft, categories: PlanCategory[]): string {
   return d.title.trim() || (pickable(categories).find((c) => c.id === d.kind)?.name ?? '');
 }
 
+/** The first tap on the day strip when no day was chosen on purpose yet: it moves the plan there, keeping it one day. */
+export function moveToDay(d: PlanDraft, date: ISODate): PlanDraft {
+  return { ...d, date, endDate: date };
+}
+
 /**
  * Tap a day on the day strip. One day picked and a later one tapped: the plan runs from the first to that day.
  * Anything else starts over on the tapped day.
@@ -95,12 +100,15 @@ export function planWindow(today: ISODate): { first: ISODate; last: ISODate } {
   return { first, last: addDays(first, PLAN_WINDOW_DAYS - 1) };
 }
 
-export function canSavePlan(d: PlanDraft, today: ISODate, categories: PlanCategory[]): boolean {
+/** `was` is the plan being edited: one that already began keeps its days, so its note or last day can still change. */
+export function canSavePlan(d: PlanDraft, today: ISODate, categories: PlanCategory[], was?: Plan): boolean {
   if (!draftTitle(d, categories) || !d.when) return false;
   // A long plan can end in the morning of its last day, before the time it started on the first.
   if (d.when.kind === 'range' && d.when.end <= d.when.start && d.endDate === d.date) return false;
   const { first, last } = planWindow(today);
-  return d.date >= first && d.endDate >= d.date && d.endDate <= last;
+  const startOk = d.date >= first || d.date === was?.date;
+  const endOk = d.endDate <= last || (!!was && d.endDate === planEnd(was));
+  return startOk && endOk && d.endDate >= d.date;
 }
 
 /** Create a plan, or update one in place (keeping its id, creation time and iPhone event). */

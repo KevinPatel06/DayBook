@@ -25,6 +25,7 @@ export default function Home() {
   const input = useRef<TextInputInstance>(null);
   const [writing, setWriting] = useState(false);
   const add = useAddAnything();
+  const hideKeyboard = () => input.current?.blur();
 
   // Get the apps ready behind the scenes, so a tap opens them already drawn.
   useFocusEffect(
@@ -36,7 +37,8 @@ export default function Home() {
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: t.bg }}>
-      <View style={[styles.page, { paddingTop: insets.top + 10 }]}>
+      {/* A touch on any empty part puts the keyboard away. */}
+      <Pressable accessible={false} onPress={hideKeyboard} style={[styles.page, { paddingTop: insets.top + 10 }]}>
         <View style={styles.top}>
           <View style={styles.date}>
             <Txt kind="display" weight={700} size={30} accessibilityRole="header" style={{ letterSpacing: -0.6 }}>
@@ -46,7 +48,7 @@ export default function Home() {
               {shortDate(today)}
             </Txt>
           </View>
-          <Pressable accessibilityRole="button" accessibilityLabel="DayBook settings" onPress={() => router.push('/settings')} style={({ pressed }) => [styles.settings, { opacity: pressed ? 0.6 : 1 }]}>
+          <Pressable accessibilityRole="button" accessibilityLabel="DayBook settings" onPress={() => router.navigate('/settings')} style={({ pressed }) => [styles.settings, { opacity: pressed ? 0.6 : 1 }]}>
             <Icon name="sliders" size={22} color={t.onBgMuted} />
           </Pressable>
         </View>
@@ -57,8 +59,10 @@ export default function Home() {
         ) : (
           <AppTiles apps={APPS} />
         )}
-      </View>
-      <View style={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: Math.max(insets.bottom, 14) }}>
+        {/* The keyboard is up with nothing typed: touching anywhere else puts it away first, rather than opening an app. */}
+        {writing && !add.items.length ? <Pressable accessibilityRole="button" accessibilityLabel="Close the keyboard" onPressIn={hideKeyboard} style={StyleSheet.absoluteFill} /> : null}
+      </Pressable>
+      <View style={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: writing ? 12 : Math.max(insets.bottom, 14) }}>
         <AddBox
           text={add.text}
           onText={add.setText}
@@ -66,8 +70,16 @@ export default function Home() {
           total={add.items.length}
           savedLine={add.savedLine}
           onSave={() => {
-            if (add.save()) input.current?.blur();
+            if (add.save()) hideKeyboard();
           }}
+          onClose={
+            writing || add.text
+              ? () => {
+                  add.setText('');
+                  hideKeyboard();
+                }
+              : undefined
+          }
           input={input}
           onFocus={() => setWriting(true)}
           onBlur={() => setWriting(false)}

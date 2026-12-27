@@ -53,7 +53,7 @@ function AppTile({ app, width, height, wide }: { app: HomeApp; width: number; he
     <PressScale
       accessibilityRole="button"
       accessibilityLabel={[app.name, ...words, facts.needs].filter(Boolean).join('. ')}
-      onPress={() => router.push(app.href)}
+      onPress={() => router.navigate(app.href)}
       style={{ width, height, borderRadius: wide ? 28 : 22, backgroundColor: bg, overflow: 'hidden' }}
     >
       <View style={wide ? styles.widePicture : styles.smallPicture}>

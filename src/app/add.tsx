@@ -1,23 +1,22 @@
 // Add anything as a sheet with the keyboard already up: where the widget and the expense reminder land.
-import { router } from 'expo-router';
 import { useRef } from 'react';
 import { ScrollView, StyleSheet, type TextInputInstance, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AddBox, CaughtList } from '../home/AddAnything';
 import { useAddAnything } from '../home/useAddAnything';
+import { TYPING, useFinish } from '../ui/kit';
 import { useTheme } from '../ui/ThemeContext';
 import { Txt } from '../ui/Txt';
-
-const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
 export default function AddSheet() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const input = useRef<TextInputInstance>(null);
   const add = useAddAnything();
+  const finish = useFinish();
   return (
-    <ScrollView style={{ backgroundColor: t.bg }} contentContainerStyle={[styles.sheet, { paddingBottom: insets.bottom + 24 }]} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+    <ScrollView style={{ backgroundColor: t.bg }} contentContainerStyle={[styles.sheet, { paddingBottom: insets.bottom + 24 }]} {...TYPING}>
       <Txt kind="display" weight={700} size={24} accessibilityRole="header" style={{ letterSpacing: -0.5 }}>
         Add anything
       </Txt>
@@ -29,8 +28,9 @@ export default function AddSheet() {
         total={add.items.length}
         savedLine={add.savedLine}
         onSave={() => {
-          if (add.save()) close();
+          if (add.save()) finish();
         }}
+        onClose={add.text ? () => add.setText('') : undefined}
         input={input}
       />
       {add.items.length ? (

@@ -1,5 +1,5 @@
 // A plan category: its name, color, and how many days ahead to be reminded. Also the same choice for birthdays.
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -10,7 +10,7 @@ import { setReminders } from '../../domain/settings';
 import type { CategoryColor } from '../../domain/types';
 import { plural } from '../../lib/format';
 import { Icon } from '../../ui/Icon';
-import { Field, Label, PillButton, PrimaryButton } from '../../ui/kit';
+import { Field, Label, PillButton, PrimaryButton, TYPING, useFinish } from '../../ui/kit';
 import { planTint } from '../../ui/theme';
 import { useTheme } from '../../ui/ThemeContext';
 import { Txt } from '../../ui/Txt';
@@ -26,7 +26,8 @@ export default function CategorySheet() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const all = s.settings.planCategories;
   const birthday = id === 'birthday';
-  const existing = all.find((c) => c.id === id);
+  // As it was on opening: saving a new one or deleting this one mustn't change the sheet while it slides away.
+  const [existing] = useState(() => all.find((c) => c.id === id));
   const named = !birthday && id !== OTHER;
 
   const [draft, setDraft] = useState<CategoryDraft>(() => {
@@ -36,6 +37,7 @@ export default function CategorySheet() {
     return { name: '', color: CATEGORY_COLORS.find((c) => !all.some((x) => x.color === c)) ?? 'green', remind: [1] };
   });
   const [custom, setCustom] = useState('');
+  const finish = useFinish();
   const problem = named ? nameProblem(all, draft.name, existing?.id) : null;
   const customDays = /^\d{1,2}$/.test(custom.trim()) ? Number(custom) : null;
   const canAdd = customDays !== null && customDays <= MAX_REMIND_DAYS && !draft.remind.includes(customDays);
@@ -45,8 +47,7 @@ export default function CategorySheet() {
     setDraft((d) => ({ ...d, remind: cleanRemind(d.remind.includes(days) ? d.remind.filter((x) => x !== days) : [...d.remind, days]) }));
 
   function save() {
-    store.update((st) => (birthday ? setReminders(st, { birthdayRemind: draft.remind }) : saveCategory(st, draft, existing?.id).state));
-    router.back();
+    finish(() => store.update((st) => (birthday ? setReminders(st, { birthdayRemind: draft.remind }) : saveCategory(st, draft, existing?.id).state)));
   }
 
   function remove() {
@@ -57,16 +58,13 @@ export default function CategorySheet() {
       {
         text: 'Delete',
         style: 'destructive',
-        onPress: () => {
-          store.update((st) => deleteCategory(st, existing.id));
-          router.back();
-        },
+        onPress: () => finish(() => store.update((st) => deleteCategory(st, existing.id))),
       },
     ]);
   }
 
   return (
-    <ScrollView style={{ backgroundColor: t.card }} contentContainerStyle={[styles.sheet, { paddingBottom: insets.bottom + 24 }]} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+    <ScrollView style={{ backgroundColor: t.card }} contentContainerStyle={[styles.sheet, { paddingBottom: insets.bottom + 24 }]} {...TYPING}>
       <Txt kind="display" weight={600} size={24} color={t.ink} accessibilityRole="header">
         {existing || birthday ? draft.name || 'Category' : 'New category'}
       </Txt>

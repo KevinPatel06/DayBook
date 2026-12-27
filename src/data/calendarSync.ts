@@ -24,8 +24,19 @@ export async function importFromPhone(store: Store, now: Date): Promise<'granted
   return 'granted';
 }
 
-/** After a plan is saved: create, update or remove its event in the Centralized calendar. */
-export async function pushPlan(store: Store, planId: string): Promise<void> {
+let pushing: Promise<void> = Promise.resolve();
+
+/**
+ * After a plan is saved: create, update or remove its event in the Centralized calendar. One at a time: a second
+ * save while the first is still being written would make the event twice.
+ */
+export function pushPlan(store: Store, planId: string): Promise<void> {
+  const run = pushing.then(() => push(store, planId));
+  pushing = run.catch(() => {});
+  return run;
+}
+
+async function push(store: Store, planId: string): Promise<void> {
   const plan = store.getState().plans[planId];
   if (!plan) return;
   const action = planPhoneAction(plan);
@@ -42,7 +53,9 @@ export async function pushPlan(store: Store, planId: string): Promise<void> {
   const { start, end } = planEventTimes(store.getState(), plan);
   const alarms = planAlarms(store.getState(), plan);
   const eventId = await upsertEvent(calendarId, plan.calendarEventId, { title: plan.title, startDate: start, endDate: end, notes: plan.note, alarms });
-  store.update((s) => setPlanEventId(s, planId, eventId));
+  // Deleted while its event was being made (the first time, iOS asks for access in between).
+  if (!store.getState().plans[planId]) await removeEvent(eventId);
+  else store.update((s) => setPlanEventId(s, planId, eventId));
 }
 
 /** After a plan is deleted. */

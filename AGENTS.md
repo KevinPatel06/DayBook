@@ -55,5 +55,8 @@ Read `README.md` for the layout. `docs/planner-spec.md` is the planner's origina
 - A new widget needs an entry in `WIDGETS` in `app.config.ts`, whose name must match its `createWidget` call, and a line in `src/widgets/sync.ts`. Update the list in `README.md`.
 - **Tinted and clear Home Screens and StandBy** take a widget's background away and turn every color into one. Each widget works out `flat` for that and paints in white at different strengths. Never put white on solid white.
 - Widgets redraw only when they'd look different: keep anything that changes by the minute out of their props (`sync.test.ts` checks this). For a live countdown use `<Text date>`, which iOS updates by itself.
+- **Screens you can type in** scroll with `{...TYPING}` (`src/ui/kit.tsx`), so the keyboard can be put away and never covers the field. A page that doesn't scroll puts it away on a tap outside.
+- A sheet saves and closes through `useFinish()` (`src/ui/kit.tsx`), so a double tap can't save twice. Open screens with `router.navigate`, not `push`: `push` opens a second copy.
+- Budget pages only scroll up and down. Anything wider than an iPhone (320 points at the least) has to wrap or shrink.
 - For the time of day in a screen use `useNow()` or `useToday()` (`src/ui/useNow.ts`), never a timer of your own.
 - iOS keeps at most 64 waiting notifications. Plans use up to 40 and the budget the rest.

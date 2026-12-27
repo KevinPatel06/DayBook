@@ -139,7 +139,7 @@ function PlanReminders() {
   const now = useNow();
   const { planReminders: on, planRemindAt, planCategories, birthdayRemind } = s.settings;
   const next = useMemo(() => nextReminderLine(planReminders(s, now), now), [s, now]);
-  const open = (id: string) => router.push({ pathname: '/category/[id]', params: { id } });
+  const open = (id: string) => router.navigate({ pathname: '/category/[id]', params: { id } });
   return (
     <>
       <Card>

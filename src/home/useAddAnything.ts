@@ -1,5 +1,5 @@
 // The Add anything box's brain, shared by Home and the Add sheet.
-import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 
 import { useBudget, useBudgetVersion } from '../budget/BudgetContext';
 import { pushPlan } from '../data/calendarSync';
@@ -11,6 +11,9 @@ import { getDraft, keepLeft, onDraft, setDraft } from './draft';
 import type { AddKind } from './parse';
 import { saveItems } from './save';
 
+/** How long "Saved 2 things" stays. */
+const SAVED_MS = 4000;
+
 export function useAddAnything() {
   const store = useStore();
   const { planCategories } = useSettings();
@@ -21,6 +24,12 @@ export function useAddAnything() {
   const draft = useSyncExternalStore(onDraft, getDraft);
   const [savedLine, setSavedLine] = useState<string | null>(null);
   const typing = draft.text.trim() !== '';
+
+  useEffect(() => {
+    if (!savedLine) return;
+    const wait = setTimeout(() => setSavedLine(null), SAVED_MS);
+    return () => clearTimeout(wait);
+  }, [savedLine]);
 
   // Read once when typing starts, not for every letter.
   const context = useMemo(

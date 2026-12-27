@@ -46,7 +46,7 @@ export default function DaySheet() {
           <Pressable
             accessibilityRole="button"
             hitSlop={4}
-            onPress={() => router.push({ pathname: '/checkin/[date]', params: { date } })}
+            onPress={() => router.navigate({ pathname: '/checkin/[date]', params: { date } })}
             style={[styles.pill, { backgroundColor: checkin.state === 'pending' ? t.nowChip : t.fieldBg }]}
           >
             <Txt size={13} weight={700} color={checkin.state === 'pending' ? t.nowChipInk : t.muted}>
@@ -69,7 +69,7 @@ export default function DaySheet() {
             accessibilityRole="button"
             accessibilityLabel={`Add a plan on ${day.name}`}
             hitSlop={4}
-            onPress={() => router.push({ pathname: '/plan', params: { date } })}
+            onPress={() => router.navigate({ pathname: '/plan', params: { date } })}
             style={[styles.add, { backgroundColor: t.fieldBg }]}
           >
             <Icon name="plus" size={16} color={t.ink} strokeWidth={2.4} />
@@ -92,9 +92,9 @@ export default function DaySheet() {
               first={i === 0}
               onPress={
                 c.planId
-                  ? () => router.push({ pathname: '/plan', params: { id: c.planId! } })
+                  ? () => router.navigate({ pathname: '/plan', params: { id: c.planId! } })
                   : c.eventKey
-                    ? () => router.push({ pathname: '/event/[key]', params: { key: c.eventKey! } })
+                    ? () => router.navigate({ pathname: '/event/[key]', params: { key: c.eventKey! } })
                     : moveStanding(c)
               }
               {...(moveStanding(c) ? { hint: MOVE_HINT } : {})}

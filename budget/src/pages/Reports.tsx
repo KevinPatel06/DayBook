@@ -221,6 +221,15 @@ const RANGE_LABELS: Record<Range, string> = {
   all: 'All time',
 };
 
+/** Short enough for all five to share one line on the smallest iPhone. */
+const RANGE_SHORT: Record<Range, string> = {
+  month: 'This month',
+  lastMonth: 'Last month',
+  '6months': '6 mo',
+  year: '1 yr',
+  all: 'All',
+};
+
 const monthRange = (d: Date) => ({
   from: format(startOfMonth(d), 'yyyy-MM-dd'),
   to: format(endOfMonth(d), 'yyyy-MM-dd'),
@@ -404,39 +413,35 @@ function ExpenseReports() {
 
   return (
     <div className="space-y-4">
-      {/* Range selector */}
-      <div className="flex items-center justify-between gap-3 flex-wrap">
+      {/* Range picker, with the export for it right below */}
+      <div className="space-y-3">
         <div className="text-sm text-content-muted">
           Showing expenses for{' '}
           <span className="text-content font-medium">{RANGE_LABELS[range]}</span>
         </div>
-        <div className="flex items-center gap-2">
-          {hasData && (
+        <div className="flex rounded-lg border border-border bg-surface-3 p-1">
+          {(Object.keys(RANGE_LABELS) as Range[]).map((r) => (
             <button
-              onClick={exportReport}
-              className="btn-outline"
-              title="Export this breakdown to CSV"
+              key={r}
+              onClick={() => setRange(r)}
+              aria-label={RANGE_LABELS[r]}
+              aria-pressed={range === r}
+              className={cn(
+                'flex-auto rounded-md px-1.5 py-2 text-[13px] font-medium whitespace-nowrap transition',
+                range === r
+                  ? 'bg-surface-2 text-content shadow-soft'
+                  : 'text-content-muted hover:text-content'
+              )}
             >
-              <Download size={16} /> Export CSV
+              {RANGE_SHORT[r]}
             </button>
-          )}
-          <div className="inline-flex rounded-lg border border-border bg-surface-3 p-1">
-            {(Object.keys(RANGE_LABELS) as Range[]).map((r) => (
-              <button
-                key={r}
-                onClick={() => setRange(r)}
-                className={cn(
-                  'rounded-md px-3 py-1.5 text-sm font-medium transition',
-                  range === r
-                    ? 'bg-surface-2 text-content shadow-soft'
-                    : 'text-content-muted hover:text-content'
-                )}
-              >
-                {RANGE_LABELS[r]}
-              </button>
-            ))}
-          </div>
+          ))}
         </div>
+        {hasData && (
+          <button onClick={exportReport} className="btn-outline w-full justify-center">
+            <Download size={16} /> Export CSV
+          </button>
+        )}
       </div>
 
       {report &&

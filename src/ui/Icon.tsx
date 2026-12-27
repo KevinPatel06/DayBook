@@ -53,6 +53,7 @@ const ICONS = {
     </>
   ),
   moon: <Path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" />,
+  close: <Path d="M6.5 6.5l11 11M17.5 6.5l-11 11" />,
   check: <Path d="M5 12.5l4.5 4.5L19 7.5" />,
   phone: (
     <>

@@ -88,7 +88,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     // Reminders are set on the phone itself, so no push service or its sign-off is needed.
     ['expo-notifications', { enableRemoteNotifications: false }],
     ['expo-widgets', { groupIdentifier: APP_GROUP, bundleIdentifier: `${BUNDLE_ID}.widgets`, widgets: WIDGETS }],
-    ['expo-splash-screen', { image: './assets/icon.png', imageWidth: 120, backgroundColor: '#E9EBEE', dark: { image: './assets/icon.png', backgroundColor: '#111214' } }],
+    // The book's cover, edge to edge. The same in Dark Mode, which DayBook has its own switch for: this can't know it.
+    ['expo-splash-screen', { image: './assets/launch.png', imageWidth: 170, backgroundColor: '#407B54' }],
     'expo-sharing',
     'expo-status-bar',
     'expo-router',

@@ -3,7 +3,7 @@ import { addDays, minutesOf, toISODate } from '../lib/dates';
 import { BLOCK_NAME, clock, clockAmPm, plural, shortDate, weekdayName, weekdayShort, whenLabel } from '../lib/format';
 import { headsUp } from './calendar';
 import { type CheckinStatus, checkinStatus } from './checkin';
-import { type AssembledBlock, type DayEntry, type TickEntry, assembleDay, isBirthday, isTickable, planTimeLabel } from './day';
+import { type AssembledBlock, type DayEntry, type TickEntry, assembleDay, isBirthday, isTickable, planTimeLabel, spanLabel } from './day';
 import { effectiveUrgency } from './tasks';
 import { blockAt } from './template';
 import type { AppState, BlockId, ISODate, PlanKind } from './types';
@@ -16,6 +16,8 @@ export interface TodayBlock {
   range: string;
   state: 'done' | 'now' | 'later';
   summary: string;
+  /** Its plans and iPhone events in a few words, with their times: "7:30 PM Dinner with Sam". */
+  planned?: string;
   mark?: 'done' | 'partly';
   rows: TodayRow[];
   lines: TodayLine[];
@@ -59,7 +61,7 @@ function toLine(e: DayEntry, date: ISODate): TodayLine | null {
   if (e.type === 'plan') return { key: e.key, time: planTimeLabel(e.plan, date, whenLabel), title: e.plan.title, source: 'plan', kind: e.plan.kind, planId: e.plan.id };
   if (e.type === 'recurring') return { key: e.key, time: whenLabel(e.plan.when), title: e.plan.title, source: 'plan', kind: e.plan.kind };
   if (e.type === 'event') {
-    const time = e.event.allDay ? 'All day' : clockAmPm(minutesOf(new Date(e.event.start)));
+    const time = e.span ? spanLabel(e.span) : e.event.allDay ? 'All day' : clockAmPm(minutesOf(new Date(e.event.start)));
     return { key: e.key, time, title: e.event.title, source: 'iphone', kind: 'event' };
   }
   return null;
@@ -88,7 +90,7 @@ export function buildToday(s: AppState, now: Date): TodayView {
   // All-day iPhone events (not birthdays, which get the heads-up line) and later days of a long plan
   // show in the current or first block.
   const allDayLines = day.allDay
-    .filter((e) => e.type === 'plan' || (e.type === 'event' && e.event.allDay && !isBirthday(s, e.event)))
+    .filter((e) => e.type === 'plan' || (e.type === 'event' && (e.event.allDay || !!e.span) && !isBirthday(s, e.event)))
     .map((e) => toLine(e, today))
     .filter((l): l is TodayLine => !!l);
   const allDayHome = nowIndex >= 0 ? nowIndex : phase === 'before' ? 0 : -1;
@@ -102,11 +104,13 @@ export function buildToday(s: AppState, now: Date): TodayView {
     const lines = [...(i === allDayHome ? allDayLines : []), ...b.entries.map((e) => toLine(e, today)).filter((l): l is TodayLine => !!l)];
     const label = b.times.label;
     const bedtime = b.times.id === 'winddown' && b.times.end !== null ? `Bed by ${clock(b.times.end)}` : undefined;
+    // A set time is worth saying; "Evening" under Evening isn't.
+    const planned = lines.map((l) => (l.time === BLOCK_NAME[b.times.id] ? l.title : `${l.time} ${l.title}`)).join(', ');
     const summary =
       state === 'done'
-        ? ticks.map(rowTitle).join(', ') || label || 'Nothing planned'
+        ? [...ticks.map(rowTitle), ...lines.map((l) => l.title)].join(', ') || label || 'Nothing planned'
         : state === 'later'
-          ? join([label, bedtime]) || (rows.length ? plural(rows.length, 'thing') : 'Nothing planned')
+          ? planned || join([label, bedtime]) || (rows.length ? plural(rows.length, 'thing') : 'Nothing planned')
           : plural(rows.length, 'thing');
     let mark: TodayBlock['mark'];
     const answer = answers?.[b.times.id];
@@ -121,6 +125,7 @@ export function buildToday(s: AppState, now: Date): TodayView {
       range: b.times.end === null ? clock(b.times.start) : `${clock(b.times.start)}–${clock(b.times.end)}`,
       state,
       summary,
+      ...(planned ? { planned } : {}),
       ...(mark ? { mark } : {}),
       rows,
       lines,
@@ -175,5 +180,6 @@ function buddyLine(
   const loose = Object.values(s.tasks).find((t) => !t.doneAt && !t.planned && effectiveUrgency(t, today).urgency === 'now');
   if (loose) return `Room for one more? ${loose.title}.`;
   if (currentView.rows.length > 0) return `${currentView.name} is done. Nice.`;
+  if (currentView.lines.length > 0) return `On for now: ${currentView.lines[0].title}.`;
   return current.times.label ? `${current.times.label} time.` : 'Nothing set for now. Your call.';
 }

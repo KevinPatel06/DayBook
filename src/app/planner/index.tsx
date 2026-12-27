@@ -25,7 +25,7 @@ export default function TodayScreen() {
   const earlier = v.blocks.filter((b) => b.state === 'done');
   const later = v.blocks.filter((b) => b.state === 'later' && b !== current);
   const lines = current?.lines ?? [];
-  const openCheckin = () => router.push({ pathname: '/checkin/[date]', params: { date: v.date } });
+  const openCheckin = () => router.navigate({ pathname: '/checkin/[date]', params: { date: v.date } });
   const action =
     v.checkin.state === 'pending'
       ? { label: 'End day', muted: false }
@@ -59,7 +59,7 @@ export default function TodayScreen() {
       ) : null}
 
       <View style={styles.grid}>
-        {lines.length ? <ComingUpTile lines={lines} onLine={(l) => l.planId && router.push({ pathname: '/plan', params: { id: l.planId } })} /> : null}
+        {lines.length ? <ComingUpTile lines={lines} onLine={(l) => l.planId && router.navigate({ pathname: '/plan', params: { id: l.planId } })} /> : null}
         {v.headsUp ? <HeadsUpTile text={v.headsUp} /> : null}
         {earlier.length ? <EarlierTile blocks={earlier} /> : null}
         {later.length ? <LaterTile blocks={later} /> : null}

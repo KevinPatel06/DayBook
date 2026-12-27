@@ -22,7 +22,7 @@ export const unstable_settings = { anchor: 'index' };
 
 // The launch picture stays until the first screen is drawn, then fades: no blank moment in between.
 SplashScreen.preventAutoHideAsync().catch(() => {});
-SplashScreen.setOptions({ duration: 220, fade: true });
+SplashScreen.setOptions({ duration: 300, fade: true });
 
 /** The planner still works when the budget can't be opened, so a failure here is kept, not thrown. */
 function tryOpenBudget(): BudgetState {

@@ -1,12 +1,12 @@
 // Quick add (spec §3.8): one field, saved as a Note (default), a Task (Soon) or a Plan.
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Keyboard, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useStore } from '../data/StoreContext';
 import { quickAdd } from '../domain/notes';
-import { Field, PrimaryButton } from '../ui/kit';
+import { Field, PrimaryButton, useFinish } from '../ui/kit';
 import { useTheme } from '../ui/ThemeContext';
 import { Txt } from '../ui/Txt';
 
@@ -16,15 +16,15 @@ export default function QuickAdd() {
   const insets = useSafeAreaInsets();
   const [text, setText] = useState('');
   const blank = !text.trim();
+  const finish = useFinish();
 
   function save(as: 'note' | 'task') {
     if (blank) return;
-    store.update((st) => quickAdd(st, text, as, new Date()).state);
-    router.back();
+    finish(() => store.update((st) => quickAdd(st, text, as, new Date()).state));
   }
 
   return (
-    <View style={[styles.sheet, { paddingBottom: insets.bottom + 18 }]}>
+    <Pressable accessible={false} onPress={Keyboard.dismiss} style={[styles.sheet, { paddingBottom: insets.bottom + 18 }]}>
       <Txt kind="display" weight={600} size={24} color={t.ink} accessibilityRole="header">
         Quick add
       </Txt>
@@ -46,7 +46,7 @@ export default function QuickAdd() {
           onPress={() => router.replace({ pathname: '/plan', params: { title: text.trim() } })}
         />
       </View>
-    </View>
+    </Pressable>
   );
 }
 

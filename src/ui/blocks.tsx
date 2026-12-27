@@ -159,8 +159,8 @@ export function LaterTile({ blocks }: { blocks: TodayBlock[] }) {
         {next.summary}
       </Txt>
       {rest.map((b) => (
-        <Txt key={b.id} size={12} color={tint.ink} style={{ opacity: 0.8 }}>
-          then {b.name} · {b.range.split('–')[0]}
+        <Txt key={b.id} size={12} color={tint.ink} numberOfLines={2} style={{ opacity: 0.8 }}>
+          then {b.name} · {b.planned ?? b.range.split('–')[0]}
         </Txt>
       ))}
     </View>

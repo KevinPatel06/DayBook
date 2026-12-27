@@ -1,8 +1,8 @@
 // What's still ahead: the owner's plans, birthdays and kept iPhone events. No routine: that comes round every week.
 import { addDays, daysBetween, minutesOf } from '../lib/dates';
 import { clockAmPm, shortDate, weekdayShort, whenLabel } from '../lib/format';
-import { isBirthday, planEnd, planTimeLabel } from './day';
-import type { AppState, BlockId, CategoryColor, ISODate, Minutes, Plan, When } from './types';
+import { eventEnd, eventSpan, isBirthday, planEnd, planTimeLabel, spanLabel } from './day';
+import type { AppState, BlockId, CategoryColor, ISODate, ImportedEvent, Minutes, Plan, When } from './types';
 import { cardColor } from './week';
 
 export interface Coming {
@@ -25,6 +25,7 @@ const startOf = (w: When): Minutes => (w.kind === 'block' ? BLOCK_START[w.block]
 
 interface Known extends Coming {
   plan?: Plan;
+  event?: ImportedEvent;
 }
 
 /** Every plan and kept event from `today` on, soonest first. A year of events takes a moment, so ask once. */
@@ -49,17 +50,18 @@ export function everythingAhead(s: AppState, today: ISODate): Known[] {
   const off = new Set(s.calendar.offCalendars);
   const hidden = new Set(s.calendar.hidden);
   const events = s.calendar.events
-    .filter((e) => e.date >= today && !off.has(e.calendarId) && !hidden.has(e.key))
+    .filter((e) => !off.has(e.calendarId) && !hidden.has(e.key) && (e.date >= today || eventEnd(e) >= today))
     .map((e): Known => {
       const minute = e.allDay ? -1 : minutesOf(new Date(e.start));
       return {
         name: e.title,
         title: e.title,
         date: e.date,
-        end: e.date,
+        end: eventEnd(e),
         minute,
         color: cardColor(s, isBirthday(s, e) ? 'birthday' : 'event'),
         time: e.allDay ? 'All day' : clockAmPm(minute),
+        event: e,
       };
     });
   return [...own, ...events].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.minute - b.minute));
@@ -69,11 +71,13 @@ export function everythingAhead(s: AppState, today: ISODate): Known[] {
 export function comingFrom(all: Known[], date: ISODate, most = Infinity): Coming[] {
   const seen = new Set<string>();
   const out: Coming[] = [];
-  for (const { plan, ...c } of all) {
+  for (const { plan, event, ...c } of all) {
     if (out.length >= most) break;
     if (c.end < date || seen.has(c.name)) continue;
     seen.add(c.name);
-    out.push(plan && plan.date < date ? { ...c, minute: -1, time: planTimeLabel(plan, date, whenLabel) } : c);
+    const span = event && eventSpan(event, date);
+    const later = plan && plan.date < date ? planTimeLabel(plan, date, whenLabel) : span ? spanLabel(span) : null;
+    out.push(later ? { ...c, minute: -1, time: later } : c);
   }
   return out;
 }

@@ -1,5 +1,5 @@
 // What belongs in each block of a date (spec §3.1, §3.5, §3.6). Today, Week and Check-in all read this.
-import { daysBetween, minutesOf } from '../lib/dates';
+import { daysBetween, minutesOf, toISODate } from '../lib/dates';
 import { blockAt, generateDayRecord } from './template';
 import type {
   AppState,
@@ -25,7 +25,8 @@ export type DayEntry =
   | { type: 'plan'; key: string; plan: Plan; sort: number; span?: PlanSpan }
   /** A standing plan. `from` is its usual date this week; `moved` when it was moved to this date for the week. */
   | { type: 'recurring'; key: string; plan: TemplatePlan; sort: number; from: ISODate; moved: boolean }
-  | { type: 'event'; key: string; event: ImportedEvent; sort: number };
+  /** `span` is set on the later days of an event that runs over several. */
+  | { type: 'event'; key: string; event: ImportedEvent; sort: number; span?: PlanSpan };
 
 export type TickEntry = Extract<DayEntry, { done: boolean }>;
 export const isTickable = (e: DayEntry): e is TickEntry => 'done' in e;
@@ -67,15 +68,42 @@ export function planSpan(p: Plan, date: ISODate): PlanSpan | undefined {
 export function planTimeLabel(p: Plan, date: ISODate, label: (w: When) => string): string {
   const span = planSpan(p, date);
   if (!span) return label(p.when);
-  return span.day === 1 ? `${label(p.when)} · ${span.of} days` : `Day ${span.day} of ${span.of}`;
+  return span.day === 1 ? `${label(p.when)} · ${span.of} days` : spanLabel(span);
 }
 
-/** Kept iPhone events on that date: all-day first, then by start. */
+const DAY_MS = 86_400_000;
+const eventEnds = new WeakMap<object, ISODate>();
+
+/** The last day an iPhone event covers. One that only runs past midnight (a late party) stays on the day it began. */
+export function eventEnd(e: Pick<ImportedEvent, 'start' | 'end' | 'allDay'>): ISODate {
+  const known = eventEnds.get(e);
+  if (known) return known;
+  const start = new Date(e.start);
+  const end = new Date(e.end);
+  const first = toISODate(start);
+  // An end at midnight sharp belongs to the day before.
+  const last = e.allDay || end.getTime() - start.getTime() >= DAY_MS ? toISODate(new Date(end.getTime() - 1)) : first;
+  const day = last > first ? last : first;
+  eventEnds.set(e, day);
+  return day;
+}
+
+/** Which day of a longer event `date` is, or undefined on its first day and for a one-day event. */
+export function eventSpan(e: Pick<ImportedEvent, 'start' | 'end' | 'allDay'>, date: ISODate): PlanSpan | undefined {
+  const first = toISODate(new Date(e.start));
+  const last = eventEnd(e);
+  if (date <= first || date > last) return undefined;
+  return { day: daysBetween(first, date) + 1, of: daysBetween(first, last) + 1 };
+}
+
+export const spanLabel = (span: PlanSpan): string => `Day ${span.day} of ${span.of}`;
+
+/** Kept iPhone events on that date, later days of a long one included: all-day first, then by start. */
 export function visibleEvents(s: AppState, date: ISODate): ImportedEvent[] {
   const off = new Set(s.calendar.offCalendars);
   const hidden = new Set(s.calendar.hidden);
   return s.calendar.events
-    .filter((e) => e.date === date && !off.has(e.calendarId) && !hidden.has(e.key))
+    .filter((e) => e.date <= date && !off.has(e.calendarId) && !hidden.has(e.key) && (e.date === date || eventEnd(e) >= date))
     .sort((a, b) => (a.allDay === b.allDay ? a.start.localeCompare(b.start) : a.allDay ? -1 : 1));
 }
 
@@ -139,9 +167,10 @@ export function assembleDay(s: AppState, date: ISODate): { record: DayRecord; bl
   }
 
   for (const event of visibleEvents(s, date)) {
-    const entry: DayEntry = { type: 'event', key: `event:${event.key}`, event, sort: 0 };
+    const span = eventSpan(event, date);
+    const entry: DayEntry = { type: 'event', key: `event:${event.key}`, event, sort: 0, ...(span ? { span } : {}) };
     // A timed "birthday dinner" keeps its time; only the Birthdays calendar's own entries are forced all day.
-    if (event.allDay || inBirthdaysCalendar(s, event)) {
+    if (event.allDay || span || inBirthdaysCalendar(s, event)) {
       allDay.push(entry);
       continue;
     }

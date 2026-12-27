@@ -40,7 +40,7 @@ function TabBar({ state, navigateToTab }: BottomTabBarProps) {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Quick add"
-                onPress={() => router.push('/quick-add')}
+                onPress={() => router.navigate('/quick-add')}
                 style={({ pressed }) => [styles.fab, { backgroundColor: t.fabBg, opacity: pressed ? 0.85 : 1 }]}
               >
                 <Icon name="plus" size={24} strokeWidth={2.5} color={t.fabInk} />

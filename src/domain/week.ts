@@ -16,7 +16,7 @@ import {
 } from '../lib/format';
 import { OTHER, categoryOf } from './categories';
 import { type CheckinStatus, checkinStatus } from './checkin';
-import { type DayEntry, assembleDay, dayRecordFor, isBirthday, isBirthdayTitle, isTickable, planTimeLabel } from './day';
+import { type DayEntry, assembleDay, dayRecordFor, eventSpan, isBirthday, isBirthdayTitle, isTickable, planTimeLabel, spanLabel } from './day';
 import { goalCounts } from './lifecycle';
 import { canTick } from './ticks';
 import type { AppState, CategoryColor, DayRecord, EventSnapshot, GoalId, ISODate, PlanKind } from './types';
@@ -114,7 +114,7 @@ function toCard(s: AppState, e: DayEntry, date: ISODate): WeekCard | null {
     const kind = isBirthday(s, ev) ? 'birthday' : 'event';
     return {
       key: e.key,
-      time: ev.allDay ? 'All day' : clockAmPm(minutesOf(new Date(ev.start))),
+      time: e.span ? spanLabel(e.span) : ev.allDay ? 'All day' : clockAmPm(minutesOf(new Date(ev.start))),
       title: ev.title,
       kind,
       color: cardColor(s, kind),
@@ -126,13 +126,14 @@ function toCard(s: AppState, e: DayEntry, date: ISODate): WeekCard | null {
 }
 
 /** Past weeks read iPhone events from the day's saved snapshot: the live import starts this week. */
-function snapshotCards(s: AppState, events: EventSnapshot[]): { allDay: WeekCard[]; timed: WeekCard[] } {
+function snapshotCards(s: AppState, events: EventSnapshot[], date: ISODate): { allDay: WeekCard[]; timed: WeekCard[] } {
   const birthdays = new Set(s.calendar.calendars.filter((c) => c.isBirthdays).map((c) => c.title));
   const card = (ev: EventSnapshot): WeekCard => {
     const kind = birthdays.has(ev.calendarTitle) || isBirthdayTitle(ev.title) ? 'birthday' : 'event';
+    const span = eventSpan(ev, date);
     return {
       key: `event:${ev.key}`,
-      time: ev.allDay ? 'All day' : clockAmPm(minutesOf(new Date(ev.start))),
+      time: span ? spanLabel(span) : ev.allDay ? 'All day' : clockAmPm(minutesOf(new Date(ev.start))),
       title: ev.title,
       kind,
       color: cardColor(s, kind),
@@ -140,7 +141,8 @@ function snapshotCards(s: AppState, events: EventSnapshot[]): { allDay: WeekCard
     };
   };
   const sorted = [...events].sort((a, b) => a.start.localeCompare(b.start));
-  return { allDay: sorted.filter((e) => e.allDay).map(card), timed: sorted.filter((e) => !e.allDay).map(card) };
+  const whole = (e: EventSnapshot) => e.allDay || !!eventSpan(e, date);
+  return { allDay: sorted.filter(whole).map(card), timed: sorted.filter((e) => !whole(e)).map(card) };
 }
 
 /** Plans, standing plans and kept iPhone events on a date: all-day first, then by time. No routine. */
@@ -148,7 +150,7 @@ export function dayCards(s: AppState, date: ISODate, today: ISODate): WeekCard[]
   const day = assembleDay(s, date);
   const entries = day.blocks.flatMap((b) => b.entries);
   if (date < weekStartOf(today)) {
-    const snap = snapshotCards(s, day.record.events ?? []);
+    const snap = snapshotCards(s, day.record.events ?? [], date);
     const own = [...day.allDay, ...entries].filter((e) => e.type !== 'event').map((e) => toCard(s, e, date));
     return [...snap.allDay, ...own.filter((c): c is WeekCard => !!c), ...snap.timed];
   }

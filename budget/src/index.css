@@ -337,6 +337,11 @@ html.theming * {
 .ph-scroll {
   height: 100%;
   overflow-y: auto;
+  /* Up and down only. Left unset, the browser makes this "auto" too, and one wide row lets the page slide sideways. */
+  overflow-x: hidden;
+}
+html.phone .overflow-y-auto {
+  overflow-x: hidden;
 }
 .ph-layer::after {
   content: '';

@@ -1,8 +1,8 @@
 // Settings → Routine blocks: the weekly template, one weekday at a time. Edits apply from today on.
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Alert, Keyboard, Pressable, StyleSheet, View } from 'react-native';
 
 import { useAppState, useStore } from '../data/StoreContext';
 import {
@@ -121,12 +121,13 @@ export default function RoutineScreen() {
         ))}
         <Pressable
           accessibilityRole="button"
-          onPress={() =>
+          onPress={() => {
+            Keyboard.dismiss(); // saves a label still being typed
             Alert.alert('Use these times every day?', `Every day gets ${DAYS[weekday]}'s block times and labels. Items stay where they are.`, [
               { text: 'Cancel', style: 'cancel' },
               { text: 'Use them', onPress: () => edit((st) => sameTimesEveryDay(st, weekday)) },
-            ])
-          }
+            ]);
+          }}
           style={styles.textBtn}
         >
           <Txt size={14} weight={600} color={t.accent}>
@@ -144,26 +145,39 @@ export default function RoutineScreen() {
   );
 }
 
+/** Text that saves when its field is left. Picking another weekday or going back takes the field away first, so that saves it too. */
+function useKeptText(value: string, onSave: (text: string) => void) {
+  const [text, setText] = useState(value);
+  const now = useRef({ text, value, onSave });
+  useEffect(() => {
+    now.current = { text, value, onSave };
+  });
+  const save = () => {
+    const { text: typed, value: saved, onSave: write } = now.current;
+    if (typed !== saved) write(typed);
+  };
+  useEffect(() => save, []);
+  return { value: text, onChangeText: setText, onEndEditing: save };
+}
+
 function DayInfo({ label, note, onSave }: { label: string; note: string; onSave: (info: { label?: string; note?: string }) => void }) {
-  const [l, setL] = useState(label);
-  const [n, setN] = useState(note);
+  const l = useKeptText(label, (text) => onSave({ label: text }));
+  const n = useKeptText(note, (text) => onSave({ note: text }));
   return (
     <Card>
       <Label>Day label</Label>
-      <Field value={l} onChangeText={setL} onEndEditing={() => onSave({ label: l })} placeholder="e.g. Office" accessibilityLabel="Day label" />
+      <Field {...l} placeholder="e.g. Office" accessibilityLabel="Day label" />
       <Label>Day note</Label>
-      <Field value={n} onChangeText={setN} onEndEditing={() => onSave({ note: n })} placeholder="e.g. Catch-up day" accessibilityLabel="Day note" />
+      <Field {...n} placeholder="e.g. Catch-up day" accessibilityLabel="Day note" />
     </Card>
   );
 }
 
 function BlockLabel({ value, onSave }: { value: string; onSave: (label: string) => void }) {
-  const [text, setText] = useState(value);
+  const field = useKeptText(value, onSave);
   return (
     <Field
-      value={text}
-      onChangeText={setText}
-      onEndEditing={() => onSave(text)}
+      {...field}
       placeholder="Label when nothing's planned, e.g. Work"
       accessibilityLabel="Block label"
       style={{ minHeight: 44, fontSize: 14 }}
@@ -193,7 +207,7 @@ function ItemsCard({ weekday, block, items, edit }: { weekday: number; block: Bl
           key={item.id}
           accessibilityRole="button"
           accessibilityHint="Edit this item"
-          onPress={() => router.push({ pathname: '/routine-item', params: { weekday: String(weekday), id: item.id } })}
+          onPress={() => router.navigate({ pathname: '/routine-item', params: { weekday: String(weekday), id: item.id } })}
           style={[styles.item, { backgroundColor: t.fieldBg }]}
         >
           <View style={{ flex: 1 }}>

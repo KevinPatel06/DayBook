@@ -1,5 +1,5 @@
 // The daily check-in sheet (spec §4 Check-in): one per day, grouped by block.
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -21,7 +21,7 @@ import type { BlockAnswer } from '../../domain/types';
 import { toISODate } from '../../lib/dates';
 import { BLOCK_NAME, weekdayName } from '../../lib/format';
 import { Buddy } from '../../ui/Buddy';
-import { PillButton, PrimaryButton, Tick } from '../../ui/kit';
+import { PillButton, PrimaryButton, Tick, useFinish } from '../../ui/kit';
 import { useTheme } from '../../ui/ThemeContext';
 import { Txt } from '../../ui/Txt';
 
@@ -41,6 +41,7 @@ export default function CheckinSheet() {
   const allowed = typeof date === 'string' && canOpenCheckin(s, date, today);
   const [initial] = useState(() => (allowed ? buildCheckin(s, date, today) : null));
   const [draft, setDraft] = useState(initial?.draft);
+  const finish = useFinish();
 
   if (!initial || !draft) {
     return (
@@ -54,8 +55,7 @@ export default function CheckinSheet() {
   const { view } = initial;
 
   function save() {
-    store.update((st) => saveCheckin(st, view, draft!, new Date()));
-    router.back();
+    finish(() => store.update((st) => saveCheckin(st, view, draft!, new Date())));
   }
 
   return (

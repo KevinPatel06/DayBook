@@ -14,6 +14,7 @@ import {
   canSavePlan,
   deletePlan,
   draftFromPlan,
+  moveToDay,
   newDraft,
   pickDay,
   pickKind,
@@ -25,7 +26,7 @@ import type { BlockId, Minutes, When } from '../domain/types';
 import { addDays, daysBetween, toISODate, weekStartOf } from '../lib/dates';
 import { BLOCK_NAME, clockAmPm, dateSpan, weekRange, weekdayLetter, whenLabel } from '../lib/format';
 import { Icon } from '../ui/Icon';
-import { Field, Label, PillButton, PrimaryButton, Switch } from '../ui/kit';
+import { Field, Label, PillButton, PrimaryButton, Switch, TYPING, useFinish } from '../ui/kit';
 import { useTheme } from '../ui/ThemeContext';
 import { Txt } from '../ui/Txt';
 
@@ -33,14 +34,22 @@ const BLOCKS: BlockId[] = ['morning', 'afternoon', 'evening'];
 const toDate = (m: Minutes) => new Date(2000, 0, 1, Math.floor(m / 60), m % 60);
 const toMinutes = (d: Date) => d.getHours() * 60 + d.getMinutes();
 
+/** A reminder tapped while another plan is open swaps this sheet to its plan, so each one starts afresh. */
 export default function PlanSheet() {
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  return <PlanForm key={id ?? 'new'} />;
+}
+
+function PlanForm() {
   const t = useTheme();
   const s = useAppState();
   const store = useStore();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ id?: string; date?: string; title?: string; fromNoteId?: string }>();
   const today = toISODate(new Date());
-  const editing = params.id ? s.plans[params.id] : undefined;
+  // As it was on opening: deleting it mustn't turn this into "New plan" while the sheet slides away.
+  const [editing] = useState(() => (params.id ? store.getState().plans[params.id] : undefined));
+  const finish = useFinish();
   const window = planWindow(today);
   const categories = s.settings.planCategories;
 
@@ -49,6 +58,8 @@ export default function PlanSheet() {
     const start = params.date && params.date >= today ? params.date : today;
     return { ...newDraft(start, params.title ?? ''), ...(params.fromNoteId ? { fromNoteId: params.fromNoteId } : {}) };
   });
+  // Opened from a day, that day was chosen on purpose, and tapping a later one makes the plan run until then.
+  const [dayPicked, setDayPicked] = useState(!!params.date && !editing);
   const [offset, setOffset] = useState(() => Math.max(0, Math.floor(daysBetween(window.first, weekStartOf(draft.date)) / 7)));
   const [panelOpen, setPanelOpen] = useState(draft.when !== null && draft.when.kind !== 'block');
 
@@ -56,7 +67,7 @@ export default function PlanSheet() {
   const before = useRef<string[] | null>(null);
   const newCategory = () => {
     before.current = categories.map((c) => c.id);
-    router.push('/category/new');
+    router.navigate('/category/new');
   };
   useFocusEffect(
     useCallback(() => {
@@ -85,14 +96,15 @@ export default function PlanSheet() {
   }
 
   function save() {
-    let savedId = '';
-    store.update((st) => {
-      const saved = savePlan(st, draft, new Date(), editing?.id);
-      savedId = saved.id;
-      return saved.state;
+    finish(() => {
+      let savedId = '';
+      store.update((st) => {
+        const saved = savePlan(st, draft, new Date(), editing?.id);
+        savedId = saved.id;
+        return saved.state;
+      });
+      pushPlan(store, savedId).catch((e) => console.warn('Could not update the iPhone calendar', e));
     });
-    pushPlan(store, savedId).catch((e) => console.warn('Could not update the iPhone calendar', e));
-    router.back();
   }
 
   function remove() {
@@ -102,21 +114,32 @@ export default function PlanSheet() {
       {
         text: 'Delete',
         style: 'destructive',
-        onPress: () => {
-          const eventId = editing.calendarEventId;
-          store.update((st) => deletePlan(st, editing.id));
-          if (eventId) removePlanEvent(eventId).catch((e) => console.warn('Could not remove the iPhone event', e));
-          router.back();
-        },
+        onPress: () =>
+          finish(() => {
+            // Asked for now, not when the sheet opened: its event may have been made since.
+            const eventId = store.getState().plans[editing.id]?.calendarEventId;
+            store.update((st) => deletePlan(st, editing.id));
+            if (eventId) removePlanEvent(eventId).catch((e) => console.warn('Could not remove the iPhone event', e));
+          }),
       },
     ]);
+  }
+
+  if (params.id && !editing) {
+    return (
+      <View style={[styles.sheet, { backgroundColor: t.card }]}>
+        <Txt size={16} color={t.ink}>
+          This plan is gone.
+        </Txt>
+      </View>
+    );
   }
 
   return (
     <ScrollView
       style={{ backgroundColor: t.card }}
       contentContainerStyle={[styles.sheet, { paddingBottom: insets.bottom + 24 }]}
-      keyboardShouldPersistTaps="handled"
+      {...TYPING}
     >
       <Txt kind="display" weight={600} size={24} color={t.ink} accessibilityRole="header">
         {editing ? 'Edit plan' : 'New plan'}
@@ -141,7 +164,7 @@ export default function PlanSheet() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`Reminder for ${category.name}: ${remindLabel(category.remind)}. Change it.`}
-            onPress={() => router.push({ pathname: '/category/[id]', params: { id: category.id } })}
+            onPress={() => router.navigate({ pathname: '/category/[id]', params: { id: category.id } })}
             hitSlop={8}
             style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
           >
@@ -162,7 +185,7 @@ export default function PlanSheet() {
           <Txt size={14} weight={600} color={t.ink}>
             {weekRange(weekStart)}
           </Txt>
-          <RoundButton icon="right" label="Next week" disabled={offset === 8} onPress={() => setOffset((o) => o + 1)} />
+          <RoundButton icon="right" label="Next week" disabled={offset >= 8} onPress={() => setOffset((o) => o + 1)} />
         </View>
         <View style={styles.days7}>
           {days.map((d) => {
@@ -177,7 +200,10 @@ export default function PlanSheet() {
                 accessibilityState={{ selected: end || between, disabled }}
                 accessibilityLabel={d}
                 disabled={disabled}
-                onPress={() => setDraft((x) => pickDay(x, d))}
+                onPress={() => {
+                  setDraft((x) => (dayPicked ? pickDay(x, d) : moveToDay(x, d)));
+                  setDayPicked(true);
+                }}
                 style={[styles.day, { backgroundColor: bg, opacity: disabled ? 0.35 : 1 }, between && { borderWidth: 1.5, borderColor: t.sortLine }]}
               >
                 <Txt size={10.5} weight={600} color={end ? t.ringInk : between ? t.sortInk : t.muted}>
@@ -193,7 +219,9 @@ export default function PlanSheet() {
         <Txt size={12.5} color={t.muted}>
           {multiDay
             ? `${dateSpan(draft.date, draft.endDate)} · ${daysBetween(draft.date, draft.endDate) + 1} days. Tap a day to start over.`
-            : 'Going for a few days? Tap the last day too.'}
+            : dayPicked
+              ? 'Going for a few days? Tap the last day too.'
+              : 'Tap a day. For a few days, tap the last one after it.'}
         </Txt>
       </View>
 
@@ -281,7 +309,7 @@ export default function PlanSheet() {
         <Field value={draft.note} onChangeText={(note) => update({ note })} placeholder="Bring snacks, who's coming…" multiline accessibilityLabel="Note" />
       </View>
 
-      <PrimaryButton label={editing ? 'Save' : 'Add plan'} onPress={save} disabled={!canSavePlan(draft, today, categories)} />
+      <PrimaryButton label={editing ? 'Save' : 'Add plan'} onPress={save} disabled={!canSavePlan(draft, today, categories, editing)} />
       {editing ? (
         <Pressable accessibilityRole="button" onPress={remove} style={styles.delete}>
           <Txt size={15} weight={600} color={t.cat.love}>

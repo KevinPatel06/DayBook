@@ -1,6 +1,6 @@
 // Shared building blocks, styled after the approved mockup.
 import { router } from 'expo-router';
-import type { ReactNode } from 'react';
+import { type ReactNode, useRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, type TextInputProps, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -9,6 +9,21 @@ import { Icon, type IconName } from './Icon';
 import type { Theme } from './theme';
 import { useTheme } from './ThemeContext';
 import { Txt } from './Txt';
+
+/** How a page with text fields scrolls: a tap outside or a pull down puts the keyboard away, and the field being typed in stays above it. */
+export const TYPING = { keyboardShouldPersistTaps: 'handled', keyboardDismissMode: 'interactive', automaticallyAdjustKeyboardInsets: true } as const;
+
+/** Saves and closes a sheet once: a second tap while it slides away would save twice and close the screen behind it too. */
+export function useFinish(): (job?: () => void) => void {
+  const done = useRef(false);
+  return (job) => {
+    if (done.current) return;
+    done.current = true;
+    job?.();
+    if (router.canGoBack()) router.back();
+    else router.replace('/');
+  };
+}
 
 /** Room left under scrolling content for the floating tab bar. */
 export const TAB_BAR_SPACE = 120;
@@ -103,7 +118,7 @@ export function Screen({
   const insets = useSafeAreaInsets();
   const pad: ViewStyle = { paddingTop: insets.top + 14, paddingHorizontal: 16, paddingBottom: tabBar ? TAB_BAR_SPACE : insets.bottom + 24, gap: 12 };
   const page = scroll ? (
-    <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={[pad, contentStyle]} keyboardShouldPersistTaps="handled">
+    <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={[pad, contentStyle]} {...TYPING}>
       {children}
     </ScrollView>
   ) : (
@@ -234,6 +249,7 @@ export function Field({ style, multiline, ...rest }: TextInputProps) {
     <TextInput
       placeholderTextColor={t.muted}
       selectionColor={t.accent}
+      keyboardAppearance={t.dark ? 'dark' : 'light'}
       multiline={multiline}
       {...rest}
       style={[

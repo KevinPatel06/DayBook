@@ -1,3 +1,4 @@
+import { emptyState } from './template';
 import { localISO, routineState } from '../test/fixtures';
 import { openDays } from './lifecycle';
 import { buildToday } from './today';
@@ -122,4 +123,21 @@ describe('birthdays on Today', () => {
     expect(buildToday(s, new Date(2026, 10, 2, 18, 40)).buddy).toBe('Item E first. If it slips, Thursday is the backup.');
     expect(buildToday(s, new Date(2026, 10, 2, 13, 0)).buddy).toBe("Person A's Birthday is today. Maybe send a note?");
   });
+});
+
+test('a plan later today shows before its part of the day begins', () => {
+  const s = monday();
+  s.plans = { p1: { id: 'p1', title: 'Dinner', date: '2026-11-02', when: { kind: 'block', block: 'evening' }, kind: 'dinner', note: '', addToCalendar: false, createdAt: 'x' } };
+  const later = buildToday(s, new Date(2026, 10, 2, 13, 0)).blocks[2];
+  expect(later.state).toBe('later');
+  expect(later.summary.split(', ').sort()).toEqual(['7:45 PM Event 1', 'Dinner']);
+  expect(later.planned).toBe(later.summary);
+  const over = buildToday(s, new Date(2026, 10, 2, 21, 30)).blocks[2];
+  expect(over.summary).toContain('Dinner');
+});
+
+test("with only a plan on, the buddy doesn't say nothing is set", () => {
+  const s = emptyState();
+  s.plans = { p1: { id: 'p1', title: 'Dinner', date: '2026-11-02', when: { kind: 'block', block: 'evening' }, kind: 'dinner', note: '', addToCalendar: false, createdAt: 'x' } };
+  expect(buildToday(s, new Date(2026, 10, 2, 18, 40)).buddy).toBe('On for now: Dinner.');
 });

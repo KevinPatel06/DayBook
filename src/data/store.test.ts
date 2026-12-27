@@ -71,7 +71,7 @@ test('replace leaves only the new state', async () => {
   expect(again).toEqual(fullState());
 });
 
-test('a failed write is reported, and later writes still land', async () => {
+test('a failed write is reported, and the next one saves what it missed', async () => {
   const db = createTestDb();
   await createStore(db); // migrates
   const onError = jest.fn();
@@ -94,7 +94,7 @@ test('a failed write is reported, and later writes still land', async () => {
   await s2.flush();
   expect(onError).toHaveBeenCalledTimes(1);
   const stored = (await createStore(db)).getState();
-  expect(stored.tasks.t1).toBeUndefined();
+  expect(stored.tasks.t1).toBeDefined();
   expect(stored.tasks.t2).toBeDefined();
 });
 
@@ -104,4 +104,45 @@ test('a failed replace rejects so restore can say so', async () => {
   const broken: Db = { ...db, withTransactionAsync: async () => Promise.reject(new Error('disk full')) };
   const store = await createStore(broken, () => {});
   await expect(store.replace(fullState())).rejects.toThrow('disk full');
+  expect(store.getState()).toEqual(emptyState()); // still showing what's really stored
+});
+
+/** Fails while `broken.now` is set. */
+const breakable = (db: Db, broken: { now: boolean }): Db => ({
+  ...db,
+  withTransactionAsync: async (fn) => (broken.now ? Promise.reject(new Error('disk full')) : db.withTransactionAsync(fn)),
+});
+
+test('flush saves what an earlier write missed, deletions too', async () => {
+  const db = createTestDb();
+  const broken = { now: false };
+  await createStore(db);
+  const store = await createStore(breakable(db, broken), () => {});
+  store.update(withTask(task('gone')));
+  await store.flush();
+  broken.now = true;
+  store.update((s) => ({ ...s, tasks: { t1: task('t1') } }));
+  await store.flush().catch(() => {});
+  broken.now = false;
+  await store.flush();
+  expect(Object.keys((await createStore(db)).getState().tasks)).toEqual(['t1']);
+});
+
+test('a restore drops missed changes from before it, and keeps ones made after', async () => {
+  const db = createTestDb();
+  const broken = { now: true };
+  await createStore(db);
+  const store = await createStore(breakable(db, broken), () => {});
+  store.update(withTask(task('before')));
+  store.update(withTask(task('t1', 'Stale')));
+  await store.flush().catch(() => {});
+  broken.now = false;
+  const restoring = store.replace(fullState());
+  store.update(withTask(task('after')));
+  await restoring;
+  await store.flush();
+  const again = (await createStore(db)).getState().tasks;
+  expect(again.before).toBeUndefined();
+  expect(again.after).toBeDefined();
+  expect(again.t1).toEqual(fullState().tasks.t1);
 });

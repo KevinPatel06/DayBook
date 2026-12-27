@@ -47,7 +47,7 @@ export default function PrioritiesScreen() {
 
   function more(noteId: string, body: string) {
     Alert.alert(body.split('\n')[0], undefined, [
-      { text: 'Make it a plan', onPress: () => router.push({ pathname: '/plan', params: { title: body.split('\n')[0].trim(), fromNoteId: noteId } }) },
+      { text: 'Make it a plan', onPress: () => router.navigate({ pathname: '/plan', params: { title: body.split('\n')[0].trim(), fromNoteId: noteId } }) },
       { text: 'Delete', style: 'destructive', onPress: () => store.update((st) => deleteNote(st, noteId)) },
       { text: 'Cancel', style: 'cancel' },
     ]);
@@ -72,6 +72,7 @@ export default function PrioritiesScreen() {
           placeholder="Add a task or a thought…"
           placeholderTextColor={t.muted}
           selectionColor={t.accent}
+          keyboardAppearance={t.dark ? 'dark' : 'light'}
           returnKeyType="done"
           onSubmitEditing={capture}
           accessibilityLabel="New task or thought"
@@ -200,7 +201,7 @@ export default function PrioritiesScreen() {
 
       <View style={styles.shelves}>
         <ShelfButton label="Someday" count={someday.length} on={shelf === 'someday'} onPress={() => setShelf(shelf === 'someday' ? null : 'someday')} />
-        <ShelfButton label="Notes" count={noteCount} dark onPress={() => router.push('/notes')} />
+        <ShelfButton label="Notes" count={noteCount} dark onPress={() => router.navigate('/notes')} />
         <ShelfButton label="Done" count={v.done.length} dashed on={shelf === 'done'} onPress={() => setShelf(shelf === 'done' ? null : 'done')} />
       </View>
 
@@ -228,7 +229,7 @@ function Rows({ rows, onTick }: { rows: PriorityRow[]; onTick: (id: string) => v
           <Pressable
             accessibilityRole="button"
             accessibilityHint="Opens the task"
-            onPress={() => router.push({ pathname: '/task/[id]', params: { id: r.id } })}
+            onPress={() => router.navigate({ pathname: '/task/[id]', params: { id: r.id } })}
             style={styles.rowBody}
           >
             <View style={{ flex: 1 }}>

@@ -75,7 +75,7 @@ export default function DayBookSettings() {
 
       <Section>Notifications and widgets</Section>
       <View style={[styles.links, { backgroundColor: t.card }, shadow(t)]}>
-        <LinkRow first label="Notifications" detail="Expenses, plans, birthdays" onPress={() => router.push('/notifications')} />
+        <LinkRow first label="Notifications" detail="Expenses, plans, birthdays" onPress={() => router.navigate('/notifications')} />
         <View style={[styles.widgets, { borderTopColor: t.line }]}>
           <Txt size={15} color={t.ink}>
             Widgets

@@ -1,17 +1,17 @@
 // Task details (spec §4): title, urgency, tag, dates, plan it for, in progress, notes.
 import DateTimePicker from '@react-native-community/datetimepicker';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { type ReactNode, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useAppState, useStore } from '../../data/StoreContext';
+import { useStore } from '../../data/StoreContext';
 import { TAGS, URGENCIES, type TaskPatch, deleteTask, updateTask } from '../../domain/tasks';
 import type { BlockId, ISODate } from '../../domain/types';
 import { addDays, fromISODate, toISODate } from '../../lib/dates';
 import { BLOCK_NAME } from '../../lib/format';
 import { Icon } from '../../ui/Icon';
-import { Field, Label, PillButton, PrimaryButton, Switch } from '../../ui/kit';
+import { Field, Label, PillButton, PrimaryButton, Switch, TYPING, useFinish } from '../../ui/kit';
 import { useTheme } from '../../ui/ThemeContext';
 import { Txt } from '../../ui/Txt';
 
@@ -25,11 +25,12 @@ const PLAN_BLOCKS: (BlockId | null)[] = [null, 'morning', 'afternoon', 'evening'
 
 export default function TaskSheet() {
   const t = useTheme();
-  const s = useAppState();
   const store = useStore();
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const task = id ? s.tasks[id] : undefined;
+  // As it was on opening: deleting it mustn't flash "gone" while the sheet slides away.
+  const [task] = useState(() => (id ? store.getState().tasks[id] : undefined));
+  const finish = useFinish();
   const today = toISODate(new Date());
   const [draft, setDraft] = useState<Draft | null>(() =>
     task
@@ -59,8 +60,7 @@ export default function TaskSheet() {
   const dark = t.dark;
 
   function save() {
-    store.update((st) => updateTask(st, task!.id, draft!, new Date()));
-    router.back();
+    finish(() => store.update((st) => updateTask(st, task!.id, draft!, new Date())));
   }
 
   function remove() {
@@ -69,16 +69,13 @@ export default function TaskSheet() {
       {
         text: 'Delete',
         style: 'destructive',
-        onPress: () => {
-          store.update((st) => deleteTask(st, task!.id));
-          router.back();
-        },
+        onPress: () => finish(() => store.update((st) => deleteTask(st, task!.id))),
       },
     ]);
   }
 
   return (
-    <ScrollView style={{ backgroundColor: t.card }} contentContainerStyle={[styles.sheet, { paddingBottom: insets.bottom + 24 }]} keyboardShouldPersistTaps="handled">
+    <ScrollView style={{ backgroundColor: t.card }} contentContainerStyle={[styles.sheet, { paddingBottom: insets.bottom + 24 }]} {...TYPING}>
       <Field value={draft.title} onChangeText={(title) => update({ title })} accessibilityLabel="Task title" style={styles.title} />
 
       <View style={styles.fld}>

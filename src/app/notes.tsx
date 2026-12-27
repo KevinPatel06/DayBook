@@ -50,6 +50,7 @@ export default function NotesScreen() {
           placeholder="Search notes"
           placeholderTextColor={t.muted}
           selectionColor={t.accent}
+          keyboardAppearance={t.dark ? 'dark' : 'light'}
           accessibilityLabel="Search notes"
           returnKeyType="search"
           style={[styles.searchInput, { color: t.ink, fontFamily: font('body', 400) }]}
@@ -92,10 +93,10 @@ export default function NotesScreen() {
                   : { icon: 'phone', color: t.cat.work };
             const open =
               a.kind === 'task'
-                ? () => router.push({ pathname: '/task/[id]', params: { id: a.id } })
+                ? () => router.navigate({ pathname: '/task/[id]', params: { id: a.id } })
                 : a.kind === 'plan'
-                  ? () => router.push({ pathname: '/plan', params: { id: a.id } })
-                  : () => router.push({ pathname: '/event/[key]', params: { key: a.id } });
+                  ? () => router.navigate({ pathname: '/plan', params: { id: a.id } })
+                  : () => router.navigate({ pathname: '/event/[key]', params: { key: a.id } });
             return (
               <Pressable key={a.key} onPress={open} accessibilityRole="button">
                 <Tile style={styles.attached}>
@@ -149,6 +150,7 @@ function SavedNote({ note, when }: { note: Note; when: string }) {
           autoFocus
           accessibilityLabel="Note text"
           selectionColor={t.accent}
+          keyboardAppearance={t.dark ? 'dark' : 'light'}
           style={[styles.editInput, { color: t.ink, fontFamily: font('body', 400) }]}
         />
         <View style={styles.editActions}>

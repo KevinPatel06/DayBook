@@ -3,7 +3,7 @@ import {
   canSavePlan,
   moveStandingPlan,
   standingPlanDate,
-  standingPlanTargets, deletePlan, draftFromPlan, newDraft, pickDay, pickKind,
+  standingPlanTargets, deletePlan, draftFromPlan, moveToDay, newDraft, pickDay, pickKind,
   savePlan,
   typeTitle,
 } from './plans';
@@ -62,6 +62,21 @@ test('the day strip picks one day, or a run of days', () => {
   expect(weekend).toMatchObject({ date: '2026-11-06', endDate: '2026-11-08' });
   expect(pickDay(weekend, '2026-11-07')).toMatchObject({ date: '2026-11-07', endDate: '2026-11-07' });
   expect(pickDay(d, '2026-11-05')).toMatchObject({ date: '2026-11-05', endDate: '2026-11-05' });
+});
+
+test('until a day is chosen on purpose, a tap moves the plan instead of stretching it', () => {
+  expect(moveToDay(newDraft(today), '2026-11-06')).toMatchObject({ date: '2026-11-06', endDate: '2026-11-06' });
+});
+
+test('a plan that already began can still be edited, on its own days', () => {
+  const trip = { ...newDraft('2026-10-30', 'Trip'), endDate: '2026-11-05', when: { kind: 'block' as const, block: 'morning' as const } };
+  const { state, id } = savePlan(emptyState(), trip, now);
+  const was = state.plans[id];
+  const draft = { ...draftFromPlan(was), note: 'Packed' };
+  expect(canSavePlan(draft, today, categories)).toBe(false);
+  expect(canSavePlan(draft, today, categories, was)).toBe(true);
+  expect(canSavePlan({ ...draft, endDate: '2026-11-07' }, today, categories, was)).toBe(true);
+  expect(canSavePlan({ ...draft, date: '2026-10-29' }, today, categories, was)).toBe(false);
 });
 
 test('new plans get a 9 AM alert on the day; the choice saves and comes back', () => {

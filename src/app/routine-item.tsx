@@ -1,16 +1,16 @@
 // One routine item in the weekly template: title, block, time, minimum, goal, backup slot, note.
 import DateTimePicker from '@react-native-community/datetimepicker';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useAppState, useStore } from '../data/StoreContext';
+import { useStore } from '../data/StoreContext';
 import { type ItemPatch, editRoutine, removeItem, updateItem } from '../domain/routine';
 import type { BlockId, GoalId, Minutes, Slot } from '../domain/types';
 import { toISODate } from '../lib/dates';
 import { BLOCK_NAME } from '../lib/format';
-import { Field, Label, PillButton, PrimaryButton } from '../ui/kit';
+import { Field, Label, PillButton, PrimaryButton, TYPING, useFinish } from '../ui/kit';
 import { useTheme } from '../ui/ThemeContext';
 import { Txt } from '../ui/Txt';
 
@@ -29,12 +29,13 @@ interface Draft { title: string; block: BlockId; time: Minutes | null; minimum: 
 
 export default function RoutineItemSheet() {
   const t = useTheme();
-  const s = useAppState();
   const store = useStore();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ weekday: string; id: string }>();
   const weekday = Number(params.weekday);
-  const item = s.template.days[weekday]?.items.find((i) => i.id === params.id);
+  // As it was on opening: removing it mustn't flash "gone" while the sheet slides away.
+  const [item] = useState(() => store.getState().template.days[weekday]?.items.find((i) => i.id === params.id));
+  const finish = useFinish();
   const [d, setD] = useState<Draft | null>(() =>
     item
       ? {
@@ -64,8 +65,7 @@ export default function RoutineItemSheet() {
 
   function save() {
     const patch: ItemPatch = { title: d!.title, block: d!.block, time: d!.time, minimum: d!.minimum, goal: d!.goal, backup: d!.backup, note: d!.note };
-    store.update((st) => editRoutine(st, today(), (x) => updateItem(x, weekday, item!.id, patch)));
-    router.back();
+    finish(() => store.update((st) => editRoutine(st, today(), (x) => updateItem(x, weekday, item!.id, patch))));
   }
 
   function remove() {
@@ -74,16 +74,13 @@ export default function RoutineItemSheet() {
       {
         text: 'Remove',
         style: 'destructive',
-        onPress: () => {
-          store.update((st) => editRoutine(st, today(), (x) => removeItem(x, weekday, item!.id)));
-          router.back();
-        },
+        onPress: () => finish(() => store.update((st) => editRoutine(st, today(), (x) => removeItem(x, weekday, item!.id)))),
       },
     ]);
   }
 
   return (
-    <ScrollView style={{ backgroundColor: t.card }} contentContainerStyle={[styles.sheet, { paddingBottom: insets.bottom + 24 }]} keyboardShouldPersistTaps="handled">
+    <ScrollView style={{ backgroundColor: t.card }} contentContainerStyle={[styles.sheet, { paddingBottom: insets.bottom + 24 }]} {...TYPING}>
       <Txt kind="display" weight={600} size={22} color={t.ink} accessibilityRole="header">
         {DAYS[weekday]} routine item
       </Txt>

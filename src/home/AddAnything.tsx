@@ -16,7 +16,7 @@ type ListProps = { items: AddItem[]; onKind: (index: number, kind: AddKind) => v
 /** The list on Home: it sits on the box and scrolls when it's long. */
 export function Caught(props: ListProps) {
   return (
-    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, justifyContent: 'flex-end' }} keyboardShouldPersistTaps="handled">
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, justifyContent: 'flex-end' }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
       <CaughtList {...props} />
     </ScrollView>
   );
@@ -63,6 +63,7 @@ export function AddBox({
   total,
   savedLine,
   onSave,
+  onClose,
   input,
   autoFocus = false,
   onFocus,
@@ -75,6 +76,8 @@ export function AddBox({
   total: number;
   savedLine: string | null;
   onSave: () => void;
+  /** Shows an X in the box while there's something to put away: what's typed, or just the keyboard. */
+  onClose?: () => void;
   input: RefObject<TextInputInstance | null>;
   autoFocus?: boolean;
   onFocus?: () => void;
@@ -101,13 +104,23 @@ export function AddBox({
           placeholder="Add anything: coffee 5, lunch Fri"
           placeholderTextColor={t.muted}
           selectionColor={t.accent}
+          keyboardAppearance={t.dark ? 'dark' : 'light'}
           multiline
           autoFocus={autoFocus}
           onFocus={onFocus}
           onBlur={onBlur}
           style={[styles.input, { color: t.ink, fontFamily: font('body', 500) }]}
         />
-        {total === 0 ? (
+        {onClose ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={text ? 'Erase and close' : 'Close the keyboard'}
+            onPress={onClose}
+            style={({ pressed }) => [styles.plus, { backgroundColor: t.fieldBg, opacity: pressed ? 0.7 : 1 }]}
+          >
+            <Icon name="close" size={21} strokeWidth={2.5} color={t.ink} />
+          </Pressable>
+        ) : (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Add"
@@ -116,7 +129,7 @@ export function AddBox({
           >
             <Icon name="plus" size={23} strokeWidth={2.5} color={t.dark ? '#16181C' : t.strongInk} />
           </Pressable>
-        ) : null}
+        )}
       </View>
       {total > 0 ? (
         <Pressable

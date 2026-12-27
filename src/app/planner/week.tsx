@@ -95,8 +95,8 @@ function WeekList({ mode, setMode }: { mode: Mode; setMode: (m: Mode) => void })
             key={d.date}
             day={d}
             first={i === 0}
-            onPress={() => router.push({ pathname: '/day/[date]', params: { date: d.date } })}
-            onCheckin={() => router.push({ pathname: '/checkin/[date]', params: { date: d.date } })}
+            onPress={() => router.navigate({ pathname: '/day/[date]', params: { date: d.date } })}
+            onCheckin={() => router.navigate({ pathname: '/checkin/[date]', params: { date: d.date } })}
           />
         ))}
       </Tile>
@@ -145,7 +145,7 @@ function MonthPlans({ mode, setMode }: { mode: Mode; setMode: (m: Mode) => void 
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Open this day"
-            onPress={() => router.push({ pathname: '/day/[date]', params: { date: selected } })}
+            onPress={() => router.navigate({ pathname: '/day/[date]', params: { date: selected } })}
             style={styles.smallBtn}
           >
             <Txt size={13} weight={600} color={t.muted}>
@@ -157,7 +157,7 @@ function MonthPlans({ mode, setMode }: { mode: Mode; setMode: (m: Mode) => void 
               accessibilityRole="button"
               accessibilityLabel="Add a plan on this day"
               hitSlop={6}
-              onPress={() => router.push({ pathname: '/plan', params: { date: selected } })}
+              onPress={() => router.navigate({ pathname: '/plan', params: { date: selected } })}
               style={[styles.addBtn, { backgroundColor: t.fieldBg }]}
             >
               <Icon name="plus" size={18} color={t.ink} strokeWidth={2.4} />
@@ -176,9 +176,9 @@ function MonthPlans({ mode, setMode }: { mode: Mode; setMode: (m: Mode) => void 
               first={i === 0}
               onPress={
                 c.planId
-                  ? () => router.push({ pathname: '/plan', params: { id: c.planId! } })
+                  ? () => router.navigate({ pathname: '/plan', params: { id: c.planId! } })
                   : c.eventKey
-                    ? () => router.push({ pathname: '/event/[key]', params: { key: c.eventKey! } })
+                    ? () => router.navigate({ pathname: '/event/[key]', params: { key: c.eventKey! } })
                     : moveStanding(c)
               }
               {...(moveStanding(c) ? { hint: MOVE_HINT } : {})}

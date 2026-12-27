@@ -1,13 +1,13 @@
 // An imported iPhone event: read-only, but it can carry a note (spec §3.6).
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Keyboard, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAppState, useStore } from '../../data/StoreContext';
 import { eventWhen } from '../../domain/calendar';
 import { setEventNote } from '../../domain/notes';
-import { Field, Label, PrimaryButton } from '../../ui/kit';
+import { Field, Label, PrimaryButton, useFinish } from '../../ui/kit';
 import { useTheme } from '../../ui/ThemeContext';
 import { Txt } from '../../ui/Txt';
 
@@ -20,6 +20,7 @@ export default function EventSheet() {
   const event = s.calendar.events.find((e) => e.key === key);
   const saved = key ? s.eventNotes[key] : undefined;
   const [text, setText] = useState(saved?.text ?? '');
+  const finish = useFinish();
 
   if (!event) {
     return (
@@ -41,7 +42,7 @@ export default function EventSheet() {
   const calendar = s.calendar.calendars.find((c) => c.id === event.calendarId);
 
   return (
-    <View style={[styles.sheet, { paddingBottom: insets.bottom + 24 }]}>
+    <Pressable accessible={false} onPress={Keyboard.dismiss} style={[styles.sheet, { paddingBottom: insets.bottom + 24 }]}>
       <Txt kind="display" weight={600} size={22} color={t.ink} accessibilityRole="header">
         {event.title}
       </Txt>
@@ -58,12 +59,9 @@ export default function EventSheet() {
       </View>
       <PrimaryButton
         label="Save note"
-        onPress={() => {
-          store.update((st) => setEventNote(st, event, text, new Date()));
-          router.back();
-        }}
+        onPress={() => finish(() => store.update((st) => setEventNote(st, event, text, new Date())))}
       />
-    </View>
+    </Pressable>
   );
 }
 

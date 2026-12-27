@@ -78,11 +78,11 @@ export default function Settings() {
             </Txt>
           </View>
         ) : null}
-        <LinkRow label="Routine blocks" detail="Mon – Sun" onPress={() => router.push('/routine')} />
+        <LinkRow label="Routine blocks" detail="Mon – Sun" onPress={() => router.navigate('/routine')} />
         <LinkRow
           label="iPhone calendar"
           detail={s.calendar.imported ? `${calendarGroups(s).kept} events kept` : 'Not imported yet'}
-          onPress={() => router.push('/calendar')}
+          onPress={() => router.navigate('/calendar')}
         />
         <LinkRow label="Back up my data" detail="Save to Files" onPress={() => backUpPlanner(store)} />
         <LinkRow label="Restore from a backup" detail="Replaces your planner" onPress={() => restorePlanner(store)} />
