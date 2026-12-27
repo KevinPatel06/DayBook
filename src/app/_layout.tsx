@@ -106,7 +106,8 @@ function AppStack() {
   return (
     <>
       <StatusBar style={t.dark ? 'light' : 'dark'} />
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: t.bg } }}>
+      {/* On iOS each screen sets its own clock and battery color. Left out, they follow the iPhone's Dark Mode, not DayBook's. */}
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: t.bg }, statusBarStyle: t.dark ? 'light' : 'dark' }}>
         <Stack.Screen name="index" />
         <Stack.Screen name="add" options={{ ...sheet, sheetAllowedDetents: [1], contentStyle: { backgroundColor: t.bg } }} />
         <Stack.Screen name="planner" />

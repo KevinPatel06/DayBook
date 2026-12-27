@@ -2,8 +2,7 @@
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import { router, useIsFocused, useNavigation } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Linking, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
@@ -39,6 +38,9 @@ function BudgetPage({ budget }: { budget: OpenBudget }) {
   const navigation = useNavigation();
   const web = useRef<WebView<object>>(null);
   const [look, setLook] = useState<'light' | 'dark'>(() => (getSettings().theme === 'dark' ? 'dark' : 'light'));
+
+  // The clock and battery follow the budget's own light or dark look.
+  useLayoutEffect(() => navigation.setOptions({ statusBarStyle: look === 'dark' ? 'light' : 'dark' }), [navigation, look]);
 
   const services = useMemo<PageServices>(
     () => ({
@@ -82,7 +84,6 @@ function BudgetPage({ budget }: { budget: OpenBudget }) {
 
   return (
     <View style={{ flex: 1, backgroundColor: PAGE[look] }}>
-      {focused ? <StatusBar style={look === 'dark' ? 'light' : 'dark'} /> : null}
       <WebView<object>
         ref={web}
         source={page}

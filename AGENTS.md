@@ -58,5 +58,6 @@ Read `README.md` for the layout. `docs/planner-spec.md` is the planner's origina
 - **Screens you can type in** scroll with `{...TYPING}` (`src/ui/kit.tsx`), so the keyboard can be put away and never covers the field. A page that doesn't scroll puts it away on a tap outside.
 - A sheet saves and closes through `useFinish()` (`src/ui/kit.tsx`), so a double tap can't save twice. Open screens with `router.navigate`, not `push`: `push` opens a second copy.
 - Budget pages only scroll up and down. Anything wider than an iPhone (320 points at the least) has to wrap or shrink.
+- The clock and battery color is the Stack's `statusBarStyle` option. `<StatusBar style>` does nothing on iOS once a screen is up.
 - For the time of day in a screen use `useNow()` or `useToday()` (`src/ui/useNow.ts`), never a timer of your own.
 - iOS keeps at most 64 waiting notifications. Plans use up to 40 and the budget the rest.
