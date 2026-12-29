@@ -1,4 +1,4 @@
-import { formatISO, getDay, isValid, parseISO, subDays } from 'date-fns';
+import { addDays, addMonths, addWeeks, differenceInCalendarDays, formatISO, getDay, isValid, parseISO, startOfMonth, startOfWeek, subDays } from 'date-fns';
 
 /**
  * The "smart text box": turns "coffee 5, gas 50 yesterday" into expense drafts.
@@ -50,22 +50,34 @@ const WEEKDAYS: Record<string, number> = {
 
 const MONTHS: Record<string, number> = {
   jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6,
-  jul: 7, aug: 8, sep: 9, sept: 9, oct: 10, nov: 11, dec: 12,
+  jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12,
 };
 
-const MONTH_RE = '(jan|feb|mar|apr|may|jun|jul|aug|sept|sep|oct|nov|dec)[a-z]*\\.?';
+// Whole month names only: "market 12" isn't March 12.
+const MONTH_RE =
+  '(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\.?';
+const WEEKDAY_RE = '(sunday|monday|tuesday|wednesday|thursday|friday|saturday|sun|mon|tues|tue|wed|thurs|thur|thu|fri|sat)';
 const DAY_RE = '(\\d{1,2})(?:st|nd|rd|th)?';
 
-/** A calendar date in the current year, or last year if that would be in the future. */
-function monthDay(today: string, month: number, day: number): string | null {
+/**
+ * The year's date closest to today: in December "jan 15" is next month and
+ * "dec 20" is last week. Null for a day that doesn't exist.
+ */
+export function closestDate(today: string, month: number, day: number): string | null {
   if (month < 1 || month > 12 || day < 1 || day > 31) return null;
   const year = Number(today.slice(0, 4));
   const pad = (n: number) => String(n).padStart(2, '0');
-  let candidate = `${year}-${pad(month)}-${pad(day)}`;
-  if (candidate > today) candidate = `${year - 1}-${pad(month)}-${pad(day)}`;
-  // Reject impossible dates like Feb 31.
-  return isValid(parseISO(candidate)) ? candidate : null;
+  const away = (d: string) => Math.abs(differenceInCalendarDays(parseISO(d), parseISO(today)));
+  return (
+    [year, year - 1, year + 1]
+      .map((y) => `${y}-${pad(month)}-${pad(day)}`)
+      // Impossible dates like Feb 31.
+      .filter((d) => isValid(parseISO(d)))
+      .sort((x, y) => away(x) - away(y))[0] ?? null
+  );
 }
+
+const monthNumber = (word: string) => MONTHS[word.slice(0, 3).toLowerCase()];
 
 /**
  * Finds the first date phrase in `text`. Returns the date and the text with
@@ -77,17 +89,34 @@ function extractDate(text: string, today: string): { date: string | null; rest: 
     { re: /\b(\d+)\s+days?\s+ago\b/i, toDate: (m) => iso(subDays(t, Number(m[1]))) },
     { re: /\btoday\b/i, toDate: () => today },
     { re: /\byesterday\b/i, toDate: () => iso(subDays(t, 1)) },
+    { re: /\b(?:tomorrow|tmrw|tmr)\b/i, toDate: () => iso(addDays(t, 1)) },
+    {
+      re: /\bin\s+(\d{1,2})\s+(day|week|month)s?\b/i,
+      toDate: (m) => iso({ day: addDays, week: addWeeks, month: addMonths }[m[2].toLowerCase() as 'day' | 'week' | 'month'](t, Number(m[1]))),
+    },
+    { re: /\bnext\s+week\b/i, toDate: () => iso(addWeeks(t, 1)) },
+    // No day given, so its first.
+    { re: /\bnext\s+month\b/i, toDate: () => iso(startOfMonth(addMonths(t, 1))) },
     {
       re: new RegExp(`\\b(?:on\\s+)?${MONTH_RE}\\s+${DAY_RE}\\b`, 'i'),
-      toDate: (m) => monthDay(today, MONTHS[m[1].toLowerCase()], Number(m[2])),
+      toDate: (m) => closestDate(today, monthNumber(m[1]), Number(m[2])),
     },
     {
       re: new RegExp(`\\b(?:on\\s+)?${DAY_RE}\\s+${MONTH_RE}\\b`, 'i'),
-      toDate: (m) => monthDay(today, MONTHS[m[2].toLowerCase()], Number(m[1])),
+      toDate: (m) => closestDate(today, monthNumber(m[2]), Number(m[1])),
     },
-    { re: /\b(?:on\s+)?(\d{1,2})\/(\d{1,2})\b/, toDate: (m) => monthDay(today, Number(m[1]), Number(m[2])) },
+    { re: /\b(?:on\s+)?(\d{1,2})\/(\d{1,2})\b/, toDate: (m) => closestDate(today, Number(m[1]), Number(m[2])) },
     {
-      re: /\b(?:on\s+|last\s+)?(sunday|monday|tuesday|wednesday|thursday|friday|saturday|sun|mon|tues|tue|wed|thurs|thur|thu|fri|sat)\b/i,
+      // "This Friday" is this week's (Monday to Sunday), "next Friday" the week after's.
+      re: new RegExp(`\\b(?:on\\s+)?(this|next)\\s+${WEEKDAY_RE}\\b`, 'i'),
+      toDate: (m) => {
+        const inWeek = (WEEKDAYS[m[2].toLowerCase()] + 6) % 7;
+        return iso(addDays(startOfWeek(t, { weekStartsOn: 1 }), inWeek + (/next/i.test(m[1]) ? 7 : 0)));
+      },
+    },
+    {
+      // On its own, a weekday is the latest one: most expenses are logged afterwards.
+      re: new RegExp(`\\b(?:on\\s+|last\\s+)?${WEEKDAY_RE}\\b`, 'i'),
       toDate: (m) => {
         const target = WEEKDAYS[m[1].toLowerCase()];
         return iso(subDays(t, (getDay(t) - target + 7) % 7));

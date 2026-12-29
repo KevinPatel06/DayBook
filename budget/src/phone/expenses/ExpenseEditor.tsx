@@ -7,7 +7,7 @@ import SegmentedControl from '@/components/ui/SegmentedControl';
 import { useConfirm, useToast } from '@/lib/ui';
 import { cn } from '@/lib/utils';
 import { useApi, useRefresh } from '../data';
-import { todayIso } from '../dates';
+import { currentMonth, monthLabel, monthName, todayIso } from '../dates';
 import { money } from '../format';
 import Sheet from '../ui/Sheet';
 import { BigButton, EmojiIcon, parseMoney } from '../ui/kit';
@@ -87,6 +87,10 @@ export default function ExpenseEditor({
     return picked ? [...top.slice(0, SUGGESTED - 1), picked] : top;
   })();
   const picked = (categories ?? []).find((c) => c.id === categoryId);
+
+  // The budget it counts in goes by its date, not by when it's logged.
+  const month = (date || today).slice(0, 7);
+  const whose = month === currentMonth() ? "this month's" : `${month.slice(0, 4) === today.slice(0, 4) ? monthName(month) : monthLabel(month)}'s`;
 
   const value = parseMoney(amount);
   const valid =
@@ -214,7 +218,7 @@ export default function ExpenseEditor({
             )}
           >
             <CalendarDays size={17} aria-hidden />
-            {date !== today && date !== yesterday && date ? format(parseISO(date), 'EEE, MMM d') : 'Pick a day'}
+            {date !== today && date !== yesterday && date ? format(parseISO(date), date.slice(0, 4) === today.slice(0, 4) ? 'EEE, MMM d' : 'MMM d, yyyy') : 'Pick a day'}
             <input
               type="date"
               className="absolute inset-0 opacity-0"
@@ -313,10 +317,10 @@ export default function ExpenseEditor({
           )}
           <p className="text-xs text-content-subtle mt-2">
             {paidFrom === 'fund'
-              ? "Comes out of the fund, not this month's budget."
+              ? `Comes out of the fund, not ${whose} budget.`
               : paidFrom === 'card'
                 ? "Counts against your budget and adds to the card's balance."
-                : "Counts against this month's spending."}
+                : `Counts against ${whose} spending.`}
           </p>
         </div>
 

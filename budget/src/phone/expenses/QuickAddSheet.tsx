@@ -5,7 +5,7 @@ import { parseQuickAdd } from '@shared/quickAdd';
 import { useToast } from '@/lib/ui';
 import { cn } from '@/lib/utils';
 import { useApi, useRefresh } from '../data';
-import { friendlyDate, todayIso } from '../dates';
+import { draftDate, todayIso } from '../dates';
 import { money } from '../format';
 import Sheet from '../ui/Sheet';
 import { BigButton, EmojiAvatar } from '../ui/kit';
@@ -106,7 +106,7 @@ export default function QuickAddSheet({ options, onClose }: { options: QuickAddO
           aria-label="What did you spend?"
         />
         <p className="text-xs text-content-subtle mt-2 px-1">
-          Separate items with commas. Add a day like “yesterday”, “monday” or “oct 3”.
+          Separate items with commas. Add a day like “yesterday”, “next friday” or “oct 3”.
         </p>
 
         {drafts.length > 0 && (
@@ -136,7 +136,7 @@ export default function QuickAddSheet({ options, onClose }: { options: QuickAddO
                   <div className="min-w-0 flex-1 leading-tight">
                     <div className="text-[15px] font-medium truncate">{d.input.description || 'Untitled'}</div>
                     <div className="text-xs text-content-subtle truncate">
-                      {cat?.name ?? 'No category'} · {friendlyDate(d.input.date ?? todayIso())}
+                      {cat?.name ?? 'No category'} · {draftDate(d.input.date ?? todayIso())}
                       {d.input.fund_id ? ' · from a fund' : d.input.debt_id ? ' · on card' : ''}
                     </div>
                   </div>

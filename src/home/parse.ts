@@ -1,9 +1,9 @@
 // "Add anything": sorts what was typed into expenses, plans, tasks and notes. Rules only, so it works offline.
-import { type QuickAddContext, parseQuickAddItem } from '../../budget/shared/quickAdd';
+import { type QuickAddContext, closestDate, parseQuickAddItem } from '../../budget/shared/quickAdd';
 import { OTHER } from '../domain/categories';
 import { newDraft, planWindow, type PlanDraft } from '../domain/plans';
 import type { BlockId, ISODate, Minutes, PlanCategory, PlanKind, When } from '../domain/types';
-import { addDays, fromISODate, toISODate, weekdayOf } from '../lib/dates';
+import { addDays, daysBetween, fromISODate, toISODate, weekdayOf } from '../lib/dates';
 import { shortDate, weekdayShort, whenLabel } from '../lib/format';
 
 export type AddKind = 'expense' | 'plan' | 'task' | 'note';
@@ -79,6 +79,8 @@ function findWhen(raw: string, today: ISODate): Found {
   let day: ISODate | null = null;
   let word: DayWord = 'none';
   let time: Minutes | null = null;
+  /** "Dec 25" on Dec 28: next year's for a plan, but a few days ago for an expense. */
+  let justPassed = false;
   const take = (re: RegExp) => {
     const m = rest.match(re);
     if (m) rest = rest.replace(m[0], ' ');
@@ -111,7 +113,9 @@ function findWhen(raw: string, today: ISODate): Found {
     const month = m?.[1] ?? swapped?.[2];
     const date = m?.[2] ?? swapped?.[1];
     if (month && date) {
-      day = comingDate(today, MONTHS.indexOf(month.slice(0, 3).toLowerCase()), Number(date));
+      const at = MONTHS.indexOf(month.slice(0, 3).toLowerCase());
+      day = comingDate(today, at, Number(date));
+      justPassed = (closestDate(today, at + 1, Number(date)) ?? today) < today;
       if (day) word = 'ahead';
       else rest = raw;
     }
@@ -130,7 +134,7 @@ function findWhen(raw: string, today: ISODate): Found {
   else if ((m = take(/\b(?:at\s+)?noon\b/i))) time = 12 * 60;
   else if ((m = take(/\bat\s+(1[0-2]|[1-9])\b(?![.\d])/i))) time = clock(Number(m[1]), 0);
   // "Dinner Fri 7": a small whole number after a day ahead is an hour, not dollars.
-  else if ((word === 'ahead' || word === 'weekday') && (m = take(/(?:^|\s)(1[0-2]|[1-9])(?=\s|$)/))) time = clock(Number(m[1]), 0);
+  else if ((word === 'ahead' || word === 'weekday') && !justPassed && (m = take(/(?:^|\s)(1[0-2]|[1-9])(?=\s|$)/))) time = clock(Number(m[1]), 0);
   return { rest, day, word, time };
 }
 
@@ -175,6 +179,9 @@ function guess(raw: string, found: Found, amount: number | null): AddKind {
 const dayText = (d: ISODate, today: ISODate) =>
   d === today ? 'Today' : d === addDays(today, 1) ? 'Tomorrow' : d === addDays(today, -1) ? 'Yesterday' : `${weekdayShort(d)}, ${shortDate(d)}`;
 
+/** Plans are always close by, so they don't need this: an expense or a task can be a year off. */
+const dayWithYear = (d: ISODate, today: ISODate) => (d.slice(0, 4) === today.slice(0, 4) || Math.abs(daysBetween(today, d)) <= 1 ? dayText(d, today) : `${shortDate(d)}, ${d.slice(0, 4)}`);
+
 export interface AddContext extends QuickAddContext {
   /** False when the budget couldn't be opened: expenses can't be saved then. */
   budgetOpen: boolean;
@@ -202,14 +209,15 @@ export function parseItem(raw: string, ctx: AddContext, pick?: AddKind): AddItem
   if (kind === 'expense') {
     const category = ctx.categories.find((c) => c.id === expense.category_id)?.name;
     const problem = !ctx.budgetOpen ? "The budget couldn't open" : expense.amount === null || expense.amount <= 0 ? 'Add an amount' : !expense.description ? 'Say what it was for' : null;
-    const line = [expense.amount !== null ? `$${expense.amount.toFixed(2)}` : null, category, dayText(expense.date, ctx.today)].filter(Boolean).join(' · ');
+    // The day before the category: a long one is cut off at the end of the line.
+    const line = [expense.amount !== null ? `$${expense.amount.toFixed(2)}` : null, dayWithYear(expense.date, ctx.today), category].filter(Boolean).join(' · ');
     return { ...base, title: expense.description || tidy(raw, raw), detail: problem ?? line, problem };
   }
   if (kind === 'plan') {
     const problem = plan.date > windowEnd ? 'Plans go up to 8 weeks ahead' : null;
     return { ...base, title, detail: problem ?? `${dayText(plan.date, ctx.today)} · ${whenLabel(when)}`, problem };
   }
-  if (kind === 'task') return { ...base, title, detail: found.day ? `Priorities · due ${dayText(found.day, ctx.today)}` : 'Priorities · Soon' };
+  if (kind === 'task') return { ...base, title, detail: found.day ? `Priorities · due ${dayWithYear(found.day, ctx.today)}` : 'Priorities · Soon' };
   const text = raw.replace(NOTE, '');
   return { ...base, title: text.charAt(0).toUpperCase() + text.slice(1), detail: 'Notes to sort' };
 }

@@ -70,8 +70,42 @@ describe('parseQuickAdd', () => {
     expect(parseQuickAdd('books 20 10/3', ctx)[0].date).toBe('2026-10-03');
   });
 
-  it('puts a future month-day in the previous year', () => {
-    expect(parseQuickAdd('hotel 300 dec 20', ctx)[0].date).toBe('2025-12-20');
+  it.each([
+    ['concert 80 jan 15', '2027-01-15'],
+    ['concert 80 15 jan', '2027-01-15'],
+    ['concert 80 1/15', '2027-01-15'],
+    ['concert 80 january 1st', '2027-01-01'],
+    ['concert 80 dec 30', '2026-12-30'],
+    ['concert 80 dec 25', '2026-12-25'],
+    ['concert 80 sept 9', '2026-09-09'],
+  ])('puts a month and day in the closest year: "%s"', (text, date) => {
+    expect(parseQuickAdd(text, { ...ctx, today: '2026-12-28' })[0]).toMatchObject({ description: 'Concert', amount: 80, date });
+  });
+
+  it('looks back over New Year too, and only at leap years for Feb 29', () => {
+    expect(parseQuickAdd('gift 20 dec 30', { ...ctx, today: '2027-01-02' })[0].date).toBe('2026-12-30');
+    expect(parseQuickAdd('gift 20 feb 29', { ...ctx, today: '2027-12-01' })[0].date).toBe('2028-02-29');
+    expect(parseQuickAdd('gift feb 29', { ...ctx, today: '2026-06-01' })[0].date).toBe('2026-06-01');
+  });
+
+  // 2026-12-28 is a Monday.
+  it.each([
+    ['concert 80 tomorrow', '2026-12-29'],
+    ['concert 80 this friday', '2027-01-01'],
+    ['concert 80 next friday', '2027-01-08'],
+    ['concert 80 next mon', '2027-01-04'],
+    ['concert 80 next week', '2027-01-04'],
+    ['concert 80 next month', '2027-01-01'],
+    ['concert 80 in 3 weeks', '2027-01-18'],
+    ['concert in 2 months 80', '2027-02-28'],
+    ['concert 80 friday', '2026-12-25'],
+  ])('reads a day ahead, and leaves it out of the name: "%s"', (text, date) => {
+    expect(parseQuickAdd(text, { ...ctx, today: '2026-12-28' })[0]).toMatchObject({ description: 'Concert', amount: 80, date });
+  });
+
+  it('only takes a whole month name as a month', () => {
+    expect(parseQuickAdd('market 12', ctx)[0]).toMatchObject({ description: 'Market', amount: 12, date: ctx.today });
+    expect(parseQuickAdd('decaf 5', ctx)[0]).toMatchObject({ description: 'Decaf', amount: 5, date: ctx.today });
   });
 
   it('leaves the amount empty when none is given', () => {

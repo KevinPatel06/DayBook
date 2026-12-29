@@ -15,8 +15,8 @@ const brief = (i: AddItem) => [i.kind, i.title, i.detail];
 
 test('the four kinds from the mockup', () => {
   expect(splitText('coffee 5, gas 50 yesterday, dinner with Sam fri 7:30, call the dentist').map((r) => brief(item(r)))).toEqual([
-    ['expense', 'Coffee', '$5.00 · Dining · Today'],
-    ['expense', 'Gas', '$50.00 · Gas · Yesterday'],
+    ['expense', 'Coffee', '$5.00 · Today · Dining'],
+    ['expense', 'Gas', '$50.00 · Yesterday · Gas'],
     ['plan', 'Dinner with Sam', 'Today · 7:30 PM'],
     ['task', 'Call the dentist', 'Priorities · Soon'],
   ]);
@@ -55,6 +55,26 @@ test.each([
   ['rent 1,450', 1450, today],
 ])('"%s" is an expense', (raw, amount, date) => {
   expect(item(raw)).toMatchObject({ kind: 'expense', problem: null, expense: { amount, date } });
+});
+
+// A Monday, with January days away.
+test.each([
+  ['concert 80 jan 15', 'Concert', '$80.00 · Jan 15th, 2027', '2027-01-15'],
+  ['concert 80 1/15', 'Concert', '$80.00 · Jan 15th, 2027', '2027-01-15'],
+  ['concert 80 tomorrow', 'Concert', '$80.00 · Tomorrow', '2026-12-29'],
+  ['concert $80 next friday', 'Concert', '$80.00 · Jan 8th, 2027', '2027-01-08'],
+  ['concert 80 next month', 'Concert', '$80.00 · Jan 1st, 2027', '2027-01-01'],
+  ['concert $80 in 3 weeks', 'Concert', '$80.00 · Jan 18th, 2027', '2027-01-18'],
+  ['gift 20 dec 30', 'Gift', '$20.00 · Wed, Dec 30th', '2026-12-30'],
+  ['taxi 5 dec 25', 'Taxi', '$5.00 · Fri, Dec 25th', '2026-12-25'],
+  ['market 12', 'Market', '$12.00 · Today', '2026-12-28'],
+])('"%s" is an expense on the right day', (raw, title, detail, date) => {
+  expect(item(raw, { today: '2026-12-28' })).toMatchObject({ kind: 'expense', title, detail, problem: null, expense: { date } });
+});
+
+test('the number after a day still to come is an hour', () => {
+  expect(item('dinner jan 8 7', { today: '2026-12-28' })).toMatchObject({ kind: 'plan', title: 'Dinner', detail: 'Fri, Jan 8th · 7:00 PM' });
+  expect(item('dentist apr 10 3', { today: '2026-12-28' })).toMatchObject({ kind: 'task', title: 'Dentist', detail: 'Priorities · due Apr 10th, 2027' });
 });
 
 test('tasks keep their day as a due date, and notes lose their prefix', () => {

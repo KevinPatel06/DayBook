@@ -1,4 +1,4 @@
-import { addMonths, format, formatISO, parseISO } from 'date-fns';
+import { addDays, addMonths, format, formatISO, parseISO } from 'date-fns';
 
 /** Today's LOCAL date as YYYY-MM-DD (never UTC — evenings in Canada are tomorrow in UTC). */
 export const todayIso = () => formatISO(new Date(), { representation: 'date' });
@@ -19,6 +19,13 @@ export const nextBudgetLabel = (month: string) => format(parseISO(`${shiftMonth(
 
 /** 'Oct 6' */
 export const shortDate = (iso: string) => format(parseISO(iso), 'MMM d');
+
+/** 'Today' / 'Tomorrow' / 'Oct 6', and 'Oct 6, 2027' when it isn't this year: for a date about to be saved. */
+export function draftDate(iso: string): string {
+  if (iso === formatISO(addDays(parseISO(todayIso()), 1), { representation: 'date' })) return 'Tomorrow';
+  const said = friendlyDate(iso);
+  return said === 'Yesterday' || iso.slice(0, 4) === todayIso().slice(0, 4) ? said : format(parseISO(iso), 'MMM d, yyyy');
+}
 
 /** 'Today' / 'Yesterday' / 'Oct 6' */
 export function friendlyDate(iso: string): string {
